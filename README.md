@@ -131,7 +131,7 @@ Her drawings aren't in this repository, so make a set first ([docs/ART.md](docs/
 we made ours). Without art the app has nothing to draw.
 
 ```sh
-git clone https://github.com/LeelaKrishna-R/iris && cd iris/app
+git clone https://github.com/omnifern/iris && cd iris/app
 ./build.sh --launch          # builds, signs, installs to ~/Applications/Iris.app and starts her
 ```
 
