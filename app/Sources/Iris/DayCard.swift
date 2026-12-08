@@ -175,13 +175,15 @@ final class DayCard: NSObject {
     /// while the card is on their screen (a peek, or pinned): it says the same line itself.
     func hint() -> String? { Stages.hoverHint(rows: rows.map { (key: $0.key, head: $0.head, text: $0.text, off: $0.off) }, cardUp: panel != nil) }
 
-    /// Show My Day / Hide My Day, from her menu.
-    func toggle(near: CGRect) {
-        if peeking { unpeek("pinned from her menu") }
+    /// Show My Day / Hide My Day, from her menu (or, a text to Friday: `from` says which, in her log).
+    func toggle(near: CGRect, from: String = "her menu") {
+        if peeking { unpeek("pinned from \(from)") }
         UserDefaults.standard.set(!hidden, forKey: DayCard.hiddenKey)
         if hidden { close() } else { refresh = true; if !rows.isEmpty { show(near: near) } }
-        log("day card: \(hidden ? "hidden" : "shown") from her menu")
+        log("day card: \(hidden ? "hidden" : "shown") from \(from)")
     }
+    /// Whether Core has sent rows yet (a pinned card with none shows once they come).
+    var hasRows: Bool { !rows.isEmpty }
 
     /// ×: a peek closes (a click still peeks again); the pinned card unpins, and a click on her still peeks.
     @objc private func dismissed() {

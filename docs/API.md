@@ -100,6 +100,7 @@ click answers it. Iris records the click and does nothing else; your agent acts 
 |---|---|---|
 | `POST /iris/day` | `{"rows": [{"key": str, "head": str, "text": str, "off": bool, "items": [{"id": str, "text": str, "act": str}]}], "at": unix seconds}` | Shows a card beside her with up to 8 rows: a heading and its text each. A row marked `off` is drawn greyed (say why in its `text`). `items` (up to 3) put one line each with a small button labelled `act` ("Done", "Paid"); an item with no `act` or `id` is plain text. Sending again replaces the card |
 | `GET /iris/day_state` | none | `{"hidden", "has", "refresh", "acts": [{"token", "id"}]}`: whether the person hid the card, whether it has rows, whether they clicked Iris since your last look (a good moment to send fresh rows; read once), and the button clicks waiting, each under its own token |
+| `POST /iris/day_show` | `{"show": bool}` | Pins the card (`true`) or puts it away (`false`), as her menu's Show / Hide My Day; a pinned card with no rows yet shows when they come. Returns `{"ok", "hidden", "has"}`; no `show` is a 400 `show_missing` |
 | `POST /iris/day_ack` | `{"tokens": [str]}` | Confirms the clicks you acted on; only those leave the list |
 
 Iris only records a button click and shows it as pending; your agent does the work, says what happened

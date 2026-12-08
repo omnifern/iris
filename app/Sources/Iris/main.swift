@@ -376,6 +376,14 @@ final class App: NSObject, NSApplicationDelegate {
             }
         case "/iris/day_state":
             main { (200, DayCard.shared.state()) }
+        case "/iris/day_show":
+            // "show my day" / "hide my day" by text, as her menu's Show / Hide My Day
+            let show = body["show"] as? Bool
+            main {
+                guard let show else { return (400, ["ok": false, "reason": "show_missing"]) }
+                if DayCard.shared.hidden == show { DayCard.shared.toggle(near: self.body.frameOnScreen, from: "a text to \(Config.agentName)") }
+                return (200, ["ok": true, "hidden": DayCard.shared.hidden, "has": DayCard.shared.hasRows])
+            }
         case "/iris/day_ack":
             // Core acted on these card clicks (core/iris_day_card._take_acts); only those leave her list
             let tokens = (body["tokens"] as? [Any] ?? []).compactMap { $0 as? String }
