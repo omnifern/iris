@@ -124,6 +124,8 @@ def run(argv: list[str], stdin=None) -> tuple[int, str]:
             out = m.t_screen({})
             return (1 if out.startswith("Iris can't see the screen") else 0), out
         if cmd == "snapshot":
+            if len(rest) > 1 or (rest and rest[0].startswith("-")):   # "--json" was saved as a file named --json
+                return 64, "snapshot takes one file to save her picture to (default iris-snapshot.png)."
             return _snapshot(rest[0] if rest else "iris-snapshot.png")
         if cmd == "health":
             h = m.call("/health", method="GET")

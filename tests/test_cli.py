@@ -396,3 +396,12 @@ def test_busy_json_says_unknown_as_null(iris, monkeypatch):
     seen.update(ok=False, reason="paused")
     code, out = iris_cli.run(["busy", "--json"])
     assert code == 1 and json.loads(out)["on_call"] is None
+
+
+@pytest.mark.parametrize("argv", [["snapshot", "--json"], ["snapshot", "-h"], ["snapshot", "a.png", "b.png"]])
+def test_snapshot_flag_or_two_files_is_usage_and_saves_nothing(tmp_path, monkeypatch, argv):
+    monkeypatch.chdir(tmp_path)
+    asked = []
+    monkeypatch.setattr(iris_mcp, "call", lambda *a, **k: asked.append(a) or {})
+    code, _ = iris_cli.run(argv)
+    assert code == 64 and asked == [] and list(tmp_path.iterdir()) == []
