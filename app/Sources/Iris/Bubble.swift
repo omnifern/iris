@@ -150,6 +150,11 @@ final class Bubble {
     /// tested).
     nonisolated static func bob(_ t: Double) -> CGFloat { bobReach * CGFloat(sin(t * 2.2)) }
     nonisolated static let bobReach: CGFloat = 2
+    /// Where the float puts her bubble at `t`: the bob, or still when they have System Settings › Accessibility ›
+    /// Display › Reduce motion on. Pure.
+    nonisolated static func floatOffset(_ t: Double, reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : bob(t) }
+    /// Their Reduce motion setting, read each time (it can change while she runs).
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Scale her bubble about the tip of its tail (where she is), springy on the way in.
     private func pop(from: CGFloat, to: CGFloat, spring: Bool) {
@@ -159,6 +164,12 @@ final class Bubble {
         let anchor = CGPoint(x: max(0.1, min(0.9, view.tail)), y: 0)
         layer.anchorPoint = anchor
         layer.position = CGPoint(x: b.width * anchor.x, y: b.height * anchor.y)
+        // with Reduce motion on, the bubble only fades (the window's alpha, above and in follow): no scale, no spring
+        if Bubble.reduceMotion {
+            layer.removeAnimation(forKey: "pop")
+            layer.transform = CATransform3DIdentity     // full size, in and out: a shrink without its animation would jump
+            return
+        }
         let a: CABasicAnimation
         if spring {
             let s = CASpringAnimation(keyPath: "transform.scale")
@@ -196,7 +207,7 @@ final class Bubble {
         let r = Bubble.bobReach
         var o = Bubble.place(size: NSSize(width: f.width, height: f.height + 2 * r), pet: pet, screens: world.screens,
                              avoid: avoid)
-        o.y += r + Bubble.bob(Date().timeIntervalSince(shownAt))
+        o.y += r + Bubble.floatOffset(Date().timeIntervalSince(shownAt), reduceMotion: Bubble.reduceMotion)
         let tail = Bubble.tail(width: f.width, petMidX: pet.midX, originX: o.x)
         if abs(tail - view.tail) > 0.01 { view.tail = tail }
         if window.frame.origin != o { window.setFrameOrigin(o) }
