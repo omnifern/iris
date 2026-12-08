@@ -69,12 +69,16 @@ def run(argv: list[str], stdin=None) -> tuple[int, str]:
             out = m.t_notice({"what": " ".join(rest)})
             return (0 if out.startswith("Iris glanced") else 1), out
         if cmd == "react" and rest:
+            if len(rest) > 1:                             # "react giggle twice" played giggle once, without a word
+                return 64, "react takes one animation (`iris animations` lists them)."
             out = m.t_react({"animation": rest[0]})
             return (0 if out.startswith("Iris played") else 1), out
         if cmd == "animations":                           # 1 when she lists none, so a script can't loop over nothing
             out = m.t_animations({})
             return (0 if out.startswith("Her animations") else 1), out
         if cmd == "come":
+            if len(rest) > 1:                             # "come cursor now": the rest was dropped without a word
+                return 64, "come takes one place: cursor or other_screen."
             out = m.t_come({"to": rest[0] if rest else "cursor"})
             return (0 if out.startswith("Iris is on her way") else 1), out
         if cmd == "busy":

@@ -86,6 +86,14 @@ def test_animations_she_cant_list_is_a_no_with_her_reason(iris, monkeypatch):
     assert iris_cli.run(["animations"]) == (1, "Iris didn't list any animations.")
 
 
+@pytest.mark.parametrize("argv", [["react", "giggle", "twice"], ["react", "wave", "--json"], ["come", "cursor", "now"],
+                                  ["come", "other_screen", "please"]])
+def test_extra_words_after_react_or_come_are_usage_and_send_nothing(iris, argv):
+    code, out = iris_cli.run(argv)
+    assert code == 64 and "takes one" in out, (argv, out)
+    assert iris == []
+
+
 def test_an_animation_she_doesnt_have_is_a_no(iris):
     code, out = iris_cli.run(["react", "backflip"])
     assert code == 1 and "no animation called 'backflip'" in out
