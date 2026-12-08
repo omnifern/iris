@@ -200,7 +200,19 @@ def test_ask_with_no_answer_is_a_no(iris, monkeypatch):
     assert next(x[2] for x in iris if x[1] == "/iris/ask")["text"] == "Send the invoices"
 
 
-@pytest.mark.parametrize("argv", [["ask"], ["ask", "--wait"], ["ask", "--wait", "soon", "x"], ["ask", "--wait", "10"]])
+def test_ask_wait_after_the_question_is_the_wait_not_part_of_the_card(iris, monkeypatch):
+    from test_mcp import DECISIONS
+    monkeypatch.setattr(iris_mcp, "POLL_S", 0)
+    clock = iter(range(0, 10_000, 4))
+    monkeypatch.setattr(iris_mcp.time, "time", lambda: float(next(clock)))
+    DECISIONS[:] = []
+    code, out = iris_cli.run(["ask", "Send", "the", "invoices?", "--wait", "8"])
+    assert code == 1 and out.startswith("No answer in 8 s")
+    assert next(x[2] for x in iris if x[1] == "/iris/ask")["text"] == "Send the invoices?"
+
+
+@pytest.mark.parametrize("argv", [["ask"], ["ask", "--wait"], ["ask", "--wait", "soon", "x"], ["ask", "--wait", "10"],
+                                  ["ask", "x", "--wait"]])
 def test_ask_usage(iris, argv):
     assert iris_cli.run(argv)[0] == 64
     assert iris == []

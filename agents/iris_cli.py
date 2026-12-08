@@ -102,8 +102,9 @@ def run(argv: list[str], stdin=None) -> tuple[int, str]:
             wait = 120.0
             as_json = "--json" in rest
             rest = [a for a in rest if a != "--json"]
-            if rest[:1] == ["--wait"]:
-                wait, rest = float(rest[1]), rest[2:]          # a missing or non-number value is usage (64)
+            if "--wait" in rest:                                # before or after the question, as say's flags are
+                i = rest.index("--wait")
+                wait, rest = float(rest[i + 1]), rest[:i] + rest[i + 2:]   # a missing or non-number value is usage (64)
                 if not 5 <= wait <= 300:                        # "nan" and "0" were quietly clamped to her 5 s floor
                     return 64, "--wait is how long her card waits for your click: 5 to 300 seconds."
             if not rest:
