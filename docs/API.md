@@ -132,7 +132,7 @@ why: never as fine.
 
 | Request | Body | What it gives |
 |---|---|---|
-| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}` |
+| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud |
 | `POST /ears/words` | `{"words": [str]}` | Names her recognizers should expect (up to 80) |
 | `GET /eyes/now` | none | The front app and window, and the text she read off each display. Off while you've paused her eyes |
 | `POST /iris/senses` | `{"ears_off_s": n, "eyes_off_s": n}` | Turns her ears or eyes off for a while (0 turns them back on) |

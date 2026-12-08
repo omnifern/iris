@@ -186,6 +186,7 @@ final class App: NSObject, NSApplicationDelegate {
                 var heard: [String: Any] = ["text": h.text, "at": h.at.timeIntervalSince1970, "addressed": h.addressed,
                                             "typed": h.typed ?? false]
                 for (k, v) in h.times ?? [:] { heard[k] = v }       // her stage times
+                if h.roomBusy == true { heard["room_busy"] = true }   // said over a talking room
                 reply(200, ["ok": true, "heard": heard])
             }
         case "/mouth/play":

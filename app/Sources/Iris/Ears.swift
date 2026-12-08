@@ -20,6 +20,8 @@ final class Ears: @unchecked Sendable {
         /// When each stage of hearing it happened (epoch seconds): its task began, the first word, the
         /// wake word, their last word. Core logs the latency of each (core/iris._ears_budget),.
         var times: [String: Double]? = nil
+        /// Said over a talking room (OwnVoice.roomBusy): an agent can answer a half-heard ask in her bubble, not aloud
+        var roomBusy: Bool? = nil
     }
 
     var onWake: (() -> Void)?
@@ -582,11 +584,13 @@ final class Ears: @unchecked Sendable {
             if his != text { log("ears: her own last words heard ahead of their; taken off"); text = his }
         }
         if wasAddressed {
+            let busy = roomBusyNow()            // before what they just said counts as theirs
             hisSpans = Array((hisSpans + [[(firstWordAt ?? taskAt).timeIntervalSince1970, now.timeIntervalSince1970]]).suffix(30))
             var times = ["task_at": taskAt.timeIntervalSince1970, "last_word_at": lastPartialAt.timeIntervalSince1970]
             if let f = firstWordAt { times["first_word_at"] = f.timeIntervalSince1970 }
             if let w = wokeAt { times["wake_at"] = w.timeIntervalSince1970 }
-            let heard = Heard(text: text, at: now, addressed: true, times: times)
+            var heard = Heard(text: text, at: now, addressed: true, times: times)
+            if busy { heard.roomBusy = true }
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }
             log("ears: heard (first word \(ms(taskAt, firstWordAt)), wake \(ms(taskAt, wokeAt)), end-of-speech \(ms(lastPartialAt, now)))")
@@ -770,15 +774,20 @@ final class Ears: @unchecked Sendable {
     /// reply. (journal): a line she says on her own (a thought, a welcome, a notice) opened the
     /// same seven seconds, and their Discord call's "What is the moderator so we can know who is active" was taken
     /// as said to her and answered aloud. Only an answer to them waits for their next words without her name.
-    func mute(for seconds: Double, line: String = "", listen: Bool = true) {
-        mutedUntil = Date().addingTimeInterval(seconds + 0.6)
-        // in a room that's been talking, her answer opens no follow-up:
-        // what's next needs her name (OwnVoice.roomBusy)
+    /// The room has been talking (OwnVoice.roomBusy) over the last minute, her lines and their asks aside.
+    private func roomBusyNow() -> Bool {
         gate.lock()
         let heardVoice = voicedSeconds
         gate.unlock()
         let spans = recentLines.map { [$0.at.timeIntervalSince1970, $0.end.timeIntervalSince1970] } + hisSpans
-        let busy = OwnVoice.roomBusy(voiced: heardVoice, spans: spans, now: Date().timeIntervalSince1970)
+        return OwnVoice.roomBusy(voiced: heardVoice, spans: spans, now: Date().timeIntervalSince1970)
+    }
+
+    func mute(for seconds: Double, line: String = "", listen: Bool = true) {
+        mutedUntil = Date().addingTimeInterval(seconds + 0.6)
+        // in a room that's been talking, her answer opens no follow-up:
+        // what's next needs her name (OwnVoice.roomBusy)
+        let busy = roomBusyNow()
         if busy && Date().timeIntervalSince(busyToldAt) > 600 {
             busyToldAt = Date()
             log("ears: the room's been talking (TV or people); after she answers, her name is needed")
