@@ -585,7 +585,12 @@ final class Ears: @unchecked Sendable {
         }
         if wasAddressed {
             let busy = roomBusyNow()            // before what they just said counts as theirs
-            hisSpans = Array((hisSpans + [[(firstWordAt ?? taskAt).timeIntervalSince1970, now.timeIntervalSince1970]]).suffix(30))
+            // Only a line that carried her name is surely theirs. A line taken just because a follow-up was open
+            // (a TV talking into the window) would otherwise count as theirs too, so the room never read as busy
+            // and one misheard name could run on into answers to the TV. Its seconds stay the room's.
+            if !followUp || HerName.toHer(text, followUp: false) != nil {
+                hisSpans = Array((hisSpans + [[(firstWordAt ?? taskAt).timeIntervalSince1970, now.timeIntervalSince1970]]).suffix(30))
+            }
             var times = ["task_at": taskAt.timeIntervalSince1970, "last_word_at": lastPartialAt.timeIntervalSince1970]
             if let f = firstWordAt { times["first_word_at"] = f.timeIntervalSince1970 }
             if let w = wokeAt { times["wake_at"] = w.timeIntervalSince1970 }
