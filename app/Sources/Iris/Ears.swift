@@ -114,6 +114,8 @@ final class Ears: @unchecked Sendable {
     /// How long a press keeps the microphone open with nothing said.
     static let pressS = 8.0
     private var pressing = false
+    /// This press gave her an ask (finish); without one, its end says she heard nothing.
+    private var pressTook = false
     /// The microphone may be open now: hands-free, or a press of theirs.
     private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }
 
@@ -138,12 +140,16 @@ final class Ears: @unchecked Sendable {
     }
 
     /// The press is over: their ask was taken, nothing was said, or they pressed again.
-    private func endPress(taken: Bool) {
+    private func endPress(timedOut: Bool = false) {
         guard pressing else { return }
         pressing = false
         conversationUntil = .distantPast
         closeMic()
-        if !taken { DispatchQueue.main.async { self.onDone?() } }        // a taken ask ends her pose when it's delivered
+        guard !pressTook else { return }                  // a taken ask ends her pose when it's delivered
+        DispatchQueue.main.async {
+            self.onDone?()
+            if timedOut { self.onCantHear?("I didn't hear anything. Press ⌃⌥⇧Space to try again.") }
+        }
     }
 
     /// The press's window, from now: what they say in it is for her, her name or not.
@@ -152,18 +158,19 @@ final class Ears: @unchecked Sendable {
     }
 
     private func press() {
-        if pressing { endPress(taken: false); return }                   // pressed again: closed
+        if pressing { endPress(); return }                   // pressed again: closed
         if let p = problem, p.hasSuffix("_not_allowed"), let said = HowIris.cantHearSaid(p) { onCantHear?(said); return }
         if offUntil > Date() { on() }                                    // an hour off, then a press: they mean it
         if Date() < mutedUntil { mutedUntil = .distantPast; onBargeIn?() }      // she stops for them
         pressing = true
+        pressTook = false
         openWindow()
         whenMicAnswers { [weak self] in
             guard let self, self.pressing, !self.running else { return }
             self.begin()
             guard self.running else {
                 let said = HowIris.cantHearSaid(self.problem) ?? "I can't hear you right now. Type to me with ⌃⌥Space."
-                self.endPress(taken: false)
+                self.endPress()
                 self.onCantHear?(said)
                 return
             }
@@ -461,7 +468,7 @@ final class Ears: @unchecked Sendable {
 
     /// After a task ends: another at once only if they're still making sound.
     private func nextOrSleep() {
-        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(taken: true); return }
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(timedOut: true); return }
         if heardSoundRecently || Date() < conversationUntil { newTask() } else { sleepEars() }
     }
 
@@ -635,7 +642,7 @@ final class Ears: @unchecked Sendable {
             if pressing && !Ears.handsFree {
                 if bareWake { openWindow(); newTask(); return }          // her name alone: still listening
                 finish()
-                endPress(taken: true)
+                endPress()
                 return
             }
             finish()
@@ -643,7 +650,7 @@ final class Ears: @unchecked Sendable {
             return
         }
         // A task with no words: stop it once the room has been quiet a few seconds.
-        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(taken: false); return }
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(timedOut: true); return }
         guard task != nil, Date() >= conversationUntil else { return }
         gate.lock()
         let quietFor = Date().timeIntervalSince(lastVoiceAt)
@@ -681,7 +688,7 @@ final class Ears: @unchecked Sendable {
             if let w = wokeAt { times["wake_at"] = w.timeIntervalSince1970 }
             var heard = Heard(text: text, at: now, addressed: true, times: times)
             if busy && !pressing { heard.roomBusy = true }
-            if pressing { conversationUntil = .distantPast }          // one ask a press
+            if pressing { conversationUntil = .distantPast; pressTook = true }          // one ask a press
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }
             log("ears: heard (first word \(ms(taskAt, firstWordAt)), wake \(ms(taskAt, wokeAt)), end-of-speech \(ms(lastPartialAt, now)))")
@@ -815,7 +822,7 @@ final class Ears: @unchecked Sendable {
         guard seconds > 0 else { on(); return }
         offUntil = Date().addingTimeInterval(seconds)
         Store.save(OffUntil(at: offUntil.timeIntervalSince1970), "ears_off.json")
-        endPress(taken: false)
+        endPress()
         closeMic()
         offTimer?.invalidate()
         offTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.on() }

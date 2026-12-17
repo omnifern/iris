@@ -67,7 +67,7 @@ def test_hands_free_off_keeps_the_microphone_closed_until_a_press():
     mute = EARS[EARS.index("func mute("):]
     assert "let listen = listen && Ears.handsFree" in mute[:700]
     # one ask a press, and closing stops the engine, so macOS's microphone light goes out
-    assert "if pressing { conversationUntil = .distantPast }" in EARS
+    assert "if pressing { conversationUntil = .distantPast; pressTook = true }" in EARS
     close = EARS[EARS.index("private func closeMic()"):]
     assert "engine.inputNode.removeTap(onBus: 0)" in close[:500] and "engine.stop()" in close[:500]
 
@@ -79,3 +79,13 @@ def test_hands_free_is_a_menu_switch_and_a_closed_microphone_is_not_a_fault():
     assert 'return "Ears: microphone closed; ⌃⌥⇧Space to talk"' in how
     main = (src / "main.swift").read_text(encoding="utf-8")
     assert 'case "hands_free_off": self.ears.setHandsFree(false)' in main
+
+
+def test_a_press_that_heard_nothing_says_so_and_drops_the_listening_pose():
+    end = EARS[EARS.index("private func endPress("):][:700]
+    # an ask that was taken ends her pose when it is delivered; every other end drops it here
+    assert end.index("guard !pressTook") < end.index("self.onDone?()")
+    assert 'if timedOut { self.onCantHear?("I didn\'t hear anything. Press ⌃⌥⇧Space to try again.") }' in end
+    # both places a press runs out of time say it; pressing again, or "not now", doesn't
+    assert EARS.count("endPress(timedOut: true)") == 2
+    assert EARS.count("pressTook = false") == 2      # as declared, and at each press
