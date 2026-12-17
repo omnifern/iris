@@ -54,6 +54,7 @@ enum HowIris {
             return "Ears: off until \(clock(Date(timeIntervalSince1970: off)))"
         }
         if s["listening"] as? Bool == true { return "Ears: listening" }
+        if s["mode"] as? String == "press", s["problem"] == nil { return "Ears: microphone closed; ⌃⌥⇧Space to talk" }
         return "Ears: not listening (\(earsProblem(s["problem"] as? String)))"
     }
 
@@ -122,13 +123,16 @@ enum HowIris {
     /// fresh word on it, it can't be offered (nil action).
     static func toggles(earsOffUntil: Double?, eyesOffUntil: Date?, screenPermitted: Bool = true,
                         core: [String: Any]?, coreAt: Date?,
-                        quietAsked: Bool, now: Date) -> [(title: String, on: Bool?, action: String?)] {
+                        quietAsked: Bool, handsFree: Bool = true, now: Date) -> [(title: String, on: Bool?, action: String?)] {
         let earsOn = !((earsOffUntil ?? 0) > now.timeIntervalSince1970)
         let eyesOn = !((eyesOffUntil.map { $0 > now }) ?? false)
         // checked: on; a click turns it off for an hour (as "stop listening" said to her does), or back on
         let earsTitle = earsOn ? "Listen" : "Listen (off until \(clock(Date(timeIntervalSince1970: earsOffUntil ?? 0))))"
         let eyesTitle = eyesOn ? "Look at My Screen" : "Look at My Screen (off until \(clock(eyesOffUntil ?? now)))"
-        var out: [(String, Bool?, String?)] = [(earsTitle, earsOn, earsOn ? "ears_off" : "ears_on")]
+        // hands-free is their switch (Ears.handsFree); an hour off is only for a microphone that is always open
+        var out: [(String, Bool?, String?)] = [("Hands-Free (Always Listen for Her Name)", handsFree,
+                                               handsFree ? "hands_free_off" : "hands_free_on")]
+        if handsFree { out.append((earsTitle, earsOn, earsOn ? "ears_off" : "ears_on")) }
         // without Screen Recording she can't look, so it isn't shown on (nor offered)
         out.append(screenPermitted ? (eyesTitle, eyesOn, eyesOn ? "eyes_off" : "eyes_on")
                                    : ("Look at My Screen (Screen Recording isn't allowed)", false, nil))

@@ -107,6 +107,72 @@ final class Ears: @unchecked Sendable {
     private var sharpGen = 0
     private var sharpDone: (() -> Void)?
 
+    // One open microphone can't tell their voice from a call's or the TV's. With hands-free off (her menu) it stays
+    // closed: a press (⌃⌥⇧Space, her menu's Talk) opens it for one ask, then it closes. On until they turn it off.
+    static let handsFreeKey = "handsFree"
+    static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? true }
+    /// How long a press keeps the microphone open with nothing said.
+    static let pressS = 8.0
+    private var pressing = false
+    /// The microphone may be open now: hands-free, or a press of theirs.
+    private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }
+
+    func setHandsFree(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Ears.handsFreeKey)
+        log("ears: hands-free \(on ? "on: listening for her name" : "off: closed until a press")")
+        pressing = false
+        conversationUntil = .distantPast
+        if on { self.on() } else { closeMic() }
+    }
+
+    /// The microphone closed: no recognizer, no tap, the engine stopped (macOS's microphone light goes out).
+    private func closeMic() {
+        sleepEars()
+        silenceTimer?.invalidate(); silenceTimer = nil
+        if running {                                      // a mic that never answered has no tap to remove
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        SharedAudio.processing = false                    // her voice goes out as before while her ears are off
+        running = false
+    }
+
+    /// The press is over: their ask was taken, nothing was said, or they pressed again.
+    private func endPress(taken: Bool) {
+        guard pressing else { return }
+        pressing = false
+        conversationUntil = .distantPast
+        closeMic()
+        if !taken { DispatchQueue.main.async { self.onDone?() } }        // a taken ask ends her pose when it's delivered
+    }
+
+    /// The press's window, from now: what they say in it is for her, her name or not.
+    private func openWindow() {
+        conversationUntil = Date().addingTimeInterval(Ears.pressS)
+    }
+
+    private func press() {
+        if pressing { endPress(taken: false); return }                   // pressed again: closed
+        if let p = problem, p.hasSuffix("_not_allowed"), let said = HowIris.cantHearSaid(p) { onCantHear?(said); return }
+        if offUntil > Date() { on() }                                    // an hour off, then a press: they mean it
+        if Date() < mutedUntil { mutedUntil = .distantPast; onBargeIn?() }      // she stops for them
+        pressing = true
+        openWindow()
+        whenMicAnswers { [weak self] in
+            guard let self, self.pressing, !self.running else { return }
+            self.begin()
+            guard self.running else {
+                let said = HowIris.cantHearSaid(self.problem) ?? "I can't hear you right now. Type to me with ⌃⌥Space."
+                self.endPress(taken: false)
+                self.onCantHear?(said)
+                return
+            }
+            self.openWindow()                                            // from when it opened, not from the press
+            self.newTask()
+            self.onWake?()
+        }
+    }
+
     func start() {
         AVCaptureDevice.requestAccess(for: .audio) { ok in
             guard ok else { self.problem = "microphone_not_allowed"; return }
@@ -118,6 +184,7 @@ final class Ears: @unchecked Sendable {
                         self.off(for: off.at - Date().timeIntervalSince1970)
                         return
                     }
+                    guard Ears.handsFree else { log("ears: closed until a press"); return }
                     self.whenMicAnswers { self.begin() }
                 }
             }
@@ -296,7 +363,7 @@ final class Ears: @unchecked Sendable {
     /// The engine stopped and started again on the current default input (begin() reads its format again). Never
     /// while they have her ears off.
     private func restartEngine(_ why: String) {
-        guard offUntil <= Date() else { return }
+        guard wanted else { return }
         log("ears: restarting the microphone: \(why)")
         restartedAt = Date()
         sleepEars()
@@ -305,7 +372,7 @@ final class Ears: @unchecked Sendable {
         running = false
         // the engine is touched only once the mic answers (a hung device froze her main thread here)
         whenMicAnswers { [weak self] in
-            guard let self else { return }
+            guard let self, self.wanted else { return }
             self.engine.inputNode.removeTap(onBus: 0)
             self.engine.stop()
             self.begin()
@@ -314,8 +381,9 @@ final class Ears: @unchecked Sendable {
 
     private func retry() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            guard let self, !self.running, self.offUntil <= Date() else { return }   // never back on while they have them off
+            guard let self, !self.running, self.wanted else { return }   // never back on while they have them off
             self.whenMicAnswers {                          // never touch a hung device on main
+                guard self.wanted, !self.running else { return }
                 self.engine.stop(); self.engine.reset()    // read the input device afresh, not the one it had
                 self.begin()
             }
@@ -393,6 +461,7 @@ final class Ears: @unchecked Sendable {
 
     /// After a task ends: another at once only if they're still making sound.
     private func nextOrSleep() {
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(taken: true); return }
         if heardSoundRecently || Date() < conversationUntil { newTask() } else { sleepEars() }
     }
 
@@ -443,7 +512,7 @@ final class Ears: @unchecked Sendable {
                         self.lastText = text; self.lastPartialAt = Date(); self.partial(text)
                         if Date().timeIntervalSince(self.voiceToldAt) >= 1 { self.voiceToldAt = Date(); self.onVoice?() }
                     }
-                    if result.isFinal { self.finish(); self.nextOrSleep() }
+                    if result.isFinal { self.finish(); self.nextOrSleep() }      // a press closes in nextOrSleep
                 } else if let ns = failed {
                     self.finish()
                     let what = "\(ns.domain) \(ns.code): \(ns.localizedDescription)"
@@ -476,6 +545,15 @@ final class Ears: @unchecked Sendable {
         guard !addressed else { return }
         let low = text.lowercased()
         let talking = Date() < mutedUntil
+        // in a press every word is theirs. Her name counts only when it opens what they say ("Iris, what's …", taken
+        // off); further in it's part of the ask ("move lunch with Iris to 3")
+        if pressing && !Ears.handsFree && !HerName.opens(text) {
+            guard !talking else { return }
+            addressed = true; followUpWake = true
+            wokeAt = Date()
+            startSharp()
+            return
+        }
         // the recognizer hears "Iris" as "I was" / "I will" ("Iris come here" → "I was come here"
         // in every on-device run of the bench; "I was" reached Friday as a fragment). At the start of
         // what the person says and followed by one of her commands, that is her name.
@@ -554,11 +632,18 @@ final class Ears: @unchecked Sendable {
             let micQuiet = Date().timeIntervalSince(lastVoiceAt) > Ears.endQuietMic
             gate.unlock()
             guard EndOfSpeech.done(text: lastText, since: since, micQuiet: micQuiet, bareWake: bareWake) else { return }
+            if pressing && !Ears.handsFree {
+                if bareWake { openWindow(); newTask(); return }          // her name alone: still listening
+                finish()
+                endPress(taken: true)
+                return
+            }
             finish()
             nextOrSleep()
             return
         }
         // A task with no words: stop it once the room has been quiet a few seconds.
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(taken: false); return }
         guard task != nil, Date() >= conversationUntil else { return }
         gate.lock()
         let quietFor = Date().timeIntervalSince(lastVoiceAt)
@@ -595,7 +680,8 @@ final class Ears: @unchecked Sendable {
             if let f = firstWordAt { times["first_word_at"] = f.timeIntervalSince1970 }
             if let w = wokeAt { times["wake_at"] = w.timeIntervalSince1970 }
             var heard = Heard(text: text, at: now, addressed: true, times: times)
-            if busy { heard.roomBusy = true }
+            if busy && !pressing { heard.roomBusy = true }
+            if pressing { conversationUntil = .distantPast }          // one ask a press
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }
             log("ears: heard (first word \(ms(taskAt, firstWordAt)), wake \(ms(taskAt, wokeAt)), end-of-speech \(ms(lastPartialAt, now)))")
@@ -729,14 +815,8 @@ final class Ears: @unchecked Sendable {
         guard seconds > 0 else { on(); return }
         offUntil = Date().addingTimeInterval(seconds)
         Store.save(OffUntil(at: offUntil.timeIntervalSince1970), "ears_off.json")
-        sleepEars()
-        silenceTimer?.invalidate(); silenceTimer = nil
-        if running {                                      // a mic that never answered has no tap to remove
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
-        SharedAudio.processing = false                    // her voice goes out as before while her ears are off
-        running = false
+        endPress(taken: false)
+        closeMic()
         offTimer?.invalidate()
         offTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.on() }
         log("ears: off for \(Int(seconds)) s")
@@ -748,7 +828,12 @@ final class Ears: @unchecked Sendable {
         let wasOff = offUntil > .distantPast
         offUntil = .distantPast
         if wasOff { Store.save(OffUntil(at: 0), "ears_off.json") }
-        if !running { whenMicAnswers { [weak self] in self?.begin() } }      // never a hung device on main
+        if !running && Ears.handsFree {
+            whenMicAnswers { [weak self] in                   // never a hung device on main
+                guard let self, self.wanted, !self.running else { return }
+                self.begin()
+            }
+        }
         if wasOff { log("ears: on again") }
     }
 
@@ -757,6 +842,7 @@ final class Ears: @unchecked Sendable {
     var onCantHear: ((String) -> Void)?
 
     func listenNow() {
+        if !Ears.handsFree { press(); return }
         if !running && offUntil > Date() { on() }     // her menu turns her ears back on early
         if let said = HowIris.cantHearSaid(problem) {  // no microphone: say so, never the listening pose over nothing
             onCantHear?(said); return
@@ -792,6 +878,7 @@ final class Ears: @unchecked Sendable {
         mutedUntil = Date().addingTimeInterval(seconds + 0.6)
         // in a room that's been talking, her answer opens no follow-up:
         // what's next needs her name (OwnVoice.roomBusy)
+        let listen = listen && Ears.handsFree       // her answer opens nothing; they press for the next one
         let busy = roomBusyNow()
         if busy && Date().timeIntervalSince(busyToldAt) > 600 {
             busyToldAt = Date()
@@ -944,13 +1031,15 @@ final class Ears: @unchecked Sendable {
         gate.unlock()
         // (CLAUDE.md §5): listening only when the engine runs and audio reaches the tap, not because it started once
         let ago: Double? = heardAt == .distantPast ? nil : Date().timeIntervalSince(heardAt)
-        let health = MicHealth.of(running: running, engineRunning: engine.isRunning, off: offUntil > Date(),
+        let press = !Ears.handsFree && !pressing         // closed on purpose: not listening, and nothing wrong
+        let health = press ? (listening: false, problem: problem) : MicHealth.of(running: running, engineRunning: engine.isRunning, off: offUntil > Date(),
                                   lastAudioAgo: ago, problem: problem)
         var s: [String: Any] = ["listening": health.listening, "on_device": onDevice, "failures": failures,
                                 "hearing": task != nil, "speech": speech, "floor_db": Double(floor.rounded()),
                                 "level_db": Double(level.rounded()), "peak_db_10s": Double(peak.rounded()),
                                 "engine_running": engine.isRunning]
-        if let ago { s["last_audio_s"] = (ago * 10).rounded() / 10 }
+        if !Ears.handsFree { s["mode"] = "press" }
+        if let ago, !press { s["last_audio_s"] = (ago * 10).rounded() / 10 }
         if let p = health.problem { s["problem"] = p }
         if offUntil > Date() { s["off_until"] = offUntil.timeIntervalSince1970 }
         return s

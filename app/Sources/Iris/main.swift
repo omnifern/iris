@@ -64,6 +64,8 @@ final class App: NSObject, NSApplicationDelegate {
             switch what {
             case "ears_off": self.ears.off(for: 3600)
             case "ears_on": self.ears.on()
+            case "hands_free_on": self.ears.setHandsFree(true)
+            case "hands_free_off": self.ears.setHandsFree(false)
             case "eyes_off": self.eyes.pause(for: 3600)
             case "eyes_on": self.eyes.pause(for: 0)
             case "echo": self.ears.voiceProcessingChanged()
@@ -161,6 +163,7 @@ final class App: NSObject, NSApplicationDelegate {
                 if let s = ears { self.ears.off(for: s) }
                 if let s = eyesOff { self.eyes.pause(for: s) }
                 var out: [String: Any] = ["ok": true]
+                if !Ears.handsFree { out["ears_press"] = "⌃⌥⇧Space" }      // closed until they press
                 if self.ears.offUntil > Date() { out["ears_off_until"] = self.ears.offUntil.timeIntervalSince1970 }
                 if let p = self.eyes.pausedUntil { out["eyes_off_until"] = p.timeIntervalSince1970 }
                 return (200, out)

@@ -48,6 +48,16 @@ enum HerName {
         return nil
     }
 
+    /// Whether her name opens `text`, alone or after a greeting ("hey Iris …"); further in, it's part of what's said.
+    static func opens(_ text: String) -> Bool {
+        let low = text.lowercased()
+        if misheard(low) != nil { return true }
+        return wakeWords.contains { w in
+            guard let r = low.range(of: "\\b\(w)\\b", options: .regularExpression) else { return false }
+            return low[..<r.lowerBound].range(of: greetingOnly, options: .regularExpression) != nil
+        }
+    }
+
     /// Where her name (or a known mishearing of it) ends in `text`, the earliest one said to her; nil: not in it.
     static func end(in text: String) -> String.Index? {
         let low = text.lowercased()

@@ -136,7 +136,7 @@ why: never as fine.
 | `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud |
 | `POST /ears/words` | `{"words": [str]}` | Names her recognizers should expect (up to 80) |
 | `GET /eyes/now` | none | The front app and window, and the text she read off each display. Off while you've paused her eyes |
-| `POST /iris/senses` | `{"ears_off_s": n, "eyes_off_s": n}` | Turns her ears or eyes off for a while (0 turns them back on) |
+| `POST /iris/senses` | `{"ears_off_s": n, "eyes_off_s": n}` | Turns her ears or eyes off for a while (0 turns them back on). With Hands-Free off in her menu the reply has `"ears_press": "⌃⌥⇧Space"`: her microphone is closed until that press |
 | `POST /iris/usage` | `{"day": "YYYY-MM-DD"}` | Your active minutes per app that day, from her eyes |
 | `GET /eyes/focus` | none, or `?app=<name>` | Where your keyboard focus is: `{"app", "role", "field": [x, y, w, h], "caret": [x, y, w, h], "into", "why"}`, or `{"ok": false, "reason": "no_focus"}`. With `?app=`, only `{"into", "why"}`: where that app's keystrokes would land |
 | `POST /eyes/shot` | none | Screenshots every display, leaving her own window out, into `~/Pictures/Iris Screenshots`: `{"paths": [str]}`, or 500 `capture_failed` |

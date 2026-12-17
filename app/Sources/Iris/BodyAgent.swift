@@ -216,7 +216,7 @@ extension Body {
         m.addItem(.separator())
         for t in HowIris.toggles(earsOffUntil: earsStatus?["off_until"] as? Double, eyesOffUntil: st?.eyesOffUntil,
                                  screenPermitted: st?.screenPermitted ?? false, core: CoreWord.shared.status, coreAt: CoreWord.shared.at,
-                                 quietAsked: CoreWord.shared.asking, now: now) {
+                                 quietAsked: CoreWord.shared.asking, handsFree: Ears.handsFree, now: now) {
             let i = m.addItem(withTitle: t.title, action: t.action == nil ? nil : #selector(Menu.setting(_:)),
                               keyEquivalent: "")
             i.target = Menu.shared

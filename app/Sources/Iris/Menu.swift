@@ -55,7 +55,7 @@ final class Menu: NSObject {
         guard let what = sender.representedObject as? String else { return }
         switch what {
         case "quiet", "talk": CoreWord.shared.ask(what)
-        case "ears_off", "ears_on", "eyes_off", "eyes_on": onSetting?(what)
+        case "ears_off", "ears_on", "hands_free_on", "hands_free_off", "eyes_off", "eyes_on": onSetting?(what)
         default: log("menu: no such setting \(what)")
         }
     }
