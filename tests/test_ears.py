@@ -58,12 +58,9 @@ def test_echo_cancelling_is_a_menu_switch_that_restarts_her_ears():
 def test_hands_free_off_keeps_the_microphone_closed_until_a_press():
     assert 'static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? true }' in EARS
     assert "private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }" in EARS
-    # every call that opens the engine sits behind it: the start, a press, a retry, a restart, the end of an hour off
-    calls = [i for i in range(len(EARS)) if EARS.startswith("self.begin()", i)]
-    assert len(calls) == 5
-    for i in calls:
-        near = EARS[max(0, i - 420):i]
-        assert any(g in near for g in ("self.wanted", "self.pressing", "guard Ears.handsFree")), near
+    # the one place the engine opens refuses when it isn't wanted, whoever called it and however late the mic answered
+    begin = EARS[EARS.index("private func begin()"):]
+    assert begin.index("guard wanted, !running else { return }") < 80
     mute = EARS[EARS.index("func mute("):]
     assert "let listen = listen && Ears.handsFree" in mute[:700]
     # one ask a press, and closing stops the engine, so macOS's microphone light goes out
@@ -89,3 +86,21 @@ def test_a_press_that_heard_nothing_says_so_and_drops_the_listening_pose():
     # both places a press runs out of time say it; pressing again, or "not now", doesn't
     assert EARS.count("endPress(timedOut: true)") == 2
     assert EARS.count("pressTook = false") == 2      # as declared, and at each press
+
+
+def test_a_press_that_ends_while_the_microphone_restarts_leaves_it_closed():
+    """A restart (the default input changed, echo cancelling switched) waits for the mic to answer before it touches
+    the engine. It used to stop the old engine only if her ears were still wanted by then, and closeMic() skips an
+    engine that isn't `running`, so a press that ended in between left the microphone on. Now the old engine is
+    stopped when the mic answers, whatever happened meanwhile, and begin() decides whether to open a new one."""
+    restart = EARS[EARS.index("private func restartEngine("):]
+    restart = restart[:restart.index("\n    }\n")]
+    assert "oldEngineOn = true" in restart and "running = false" in restart
+    assert "whenMicAnswers { [weak self] in self?.begin() }" in restart
+    assert "self.wanted" not in restart
+    probe = EARS[EARS.index("private func whenMicAnswers"):]
+    answered = probe[probe.index("DispatchQueue.main.async {"):]
+    stop = answered.index("if self.oldEngineOn {")
+    assert stop < answered.index("then()")
+    assert "self.engine.inputNode.removeTap(onBus: 0)" in answered[stop:stop + 200]
+    assert "self.engine.stop()" in answered[stop:stop + 250]

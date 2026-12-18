@@ -206,6 +206,11 @@ final class Ears: @unchecked Sendable {
     static let micAnswerS = 5.0
     private var probing = false
 
+    /// A restart was asked for and the engine it replaces hasn't been stopped yet (that waits for the microphone to
+    /// answer). The restart used to stop it only if her ears were still wanted by then, and closeMic() leaves alone an
+    /// engine that isn't `running`: a press that ended in between left the microphone open.
+    private var oldEngineOn = false
+
     private func whenMicAnswers(_ then: @escaping () -> Void) {
         guard !probing else { return }                    // one probe at a time; its answer starts her ears
         probing = true
@@ -223,6 +228,11 @@ final class Ears: @unchecked Sendable {
                     log("ears: the microphone answers again")
                     self.problem = nil
                 }
+                if self.oldEngineOn {
+                    self.oldEngineOn = false
+                    self.engine.inputNode.removeTap(onBus: 0)
+                    self.engine.stop()
+                }
                 then()
             }
         }
@@ -233,7 +243,10 @@ final class Ears: @unchecked Sendable {
         }
     }
 
+    /// The one place her microphone opens: never when it isn't wanted now, whoever asked for it. CoreAudio can answer
+    /// seconds late, after the press ended or hands-free was switched off.
     private func begin() {
+        guard wanted, !running else { return }
         guard let rec = recognizer, rec.isAvailable else { problem = "recognizer_unavailable"; retry(); return }
         let input = engine.inputNode
         // 02:5x: after a power cut the Mac came back with no microphone and she crashed at launch every 10 s:
@@ -376,14 +389,11 @@ final class Ears: @unchecked Sendable {
         sleepEars()
         silenceTimer?.invalidate(); silenceTimer = nil
         SharedAudio.processing = false                    // until begin() has the engine running again
+        oldEngineOn = true
         running = false
-        // the engine is touched only once the mic answers (a hung device froze her main thread here)
-        whenMicAnswers { [weak self] in
-            guard let self, self.wanted else { return }
-            self.engine.inputNode.removeTap(onBus: 0)
-            self.engine.stop()
-            self.begin()
-        }
+        // the engine is touched only once the mic answers (a hung device froze her main thread here); the old one is
+        // stopped then whatever happened meanwhile, and begin() opens a new one only if her ears are still wanted
+        whenMicAnswers { [weak self] in self?.begin() }
     }
 
     private func retry() {
