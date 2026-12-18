@@ -83,7 +83,9 @@ final class App: NSObject, NSApplicationDelegate {
             AskBox.shared.show { text in
                 let at = self?.ears.typed(text)
                 self?.body.bubble?.say("“\(text)”", for: 4)
-                if let at { self?.untaken(at) }
+                guard let at else { return }
+                self?.body.awaitingAnswer()      // a typed ask shows her thinking at once, as a spoken one does
+                self?.untaken(at)
             }
         }
         AskHotKey.register({ [weak self] in self?.body.onAsk?() }, talk: { [weak self] in self?.ears.listenNow() })
