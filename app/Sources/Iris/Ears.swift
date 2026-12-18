@@ -22,6 +22,10 @@ final class Ears: @unchecked Sendable {
         var times: [String: Double]? = nil
         /// Said over a talking room (OwnVoice.roomBusy): an agent can answer a half-heard ask in her bubble, not aloud
         var roomBusy: Bool? = nil
+        /// Taken only because her own answer had opened a follow-up window: no name in it, and not a window the person
+        /// opened (Talk to her, a press, their "stop"). Often the TV's next line; an agent can answer it only when it
+        /// clearly asks something.
+        var followUp: Bool? = nil
     }
 
     var onWake: (() -> Void)?
@@ -46,6 +50,8 @@ final class Ears: @unchecked Sendable {
     private var followUpWake = false
     private var wokeAt: Date?
     private var conversationUntil = Date.distantPast
+    /// The open window is the person's own (Talk to her, their "stop"), not one her answer opened.
+    private var windowHis = false
     private var mutedUntil = Date.distantPast
     /// What she is saying right now, lowercased: her own words heard back are not their.
     private var ownLine = ""
@@ -610,6 +616,7 @@ final class Ears: @unchecked Sendable {
             log("ears: the person said stop while she talked; she stops")
             mutedUntil = Date()
             conversationUntil = Date().addingTimeInterval(8)
+            windowHis = true
             DispatchQueue.main.async { self.onBargeIn?() }
             newTask()
             return
@@ -698,6 +705,9 @@ final class Ears: @unchecked Sendable {
             if let w = wokeAt { times["wake_at"] = w.timeIntervalSince1970 }
             var heard = Heard(text: text, at: now, addressed: true, times: times)
             if busy && !pressing { heard.roomBusy = true }
+            // her answer opened this window and the room's next line came in without her name: marked, so an agent
+            // answers it only when it asks clearly
+            if followUp && !windowHis && !pressing && HerName.toHer(text, followUp: false) == nil { heard.followUp = true }
             if pressing { conversationUntil = .distantPast; pressTook = true }          // one ask a press
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }
@@ -865,6 +875,7 @@ final class Ears: @unchecked Sendable {
             onCantHear?(said); return
         }
         conversationUntil = Date().addingTimeInterval(8)
+        windowHis = true
         if task == nil { newTask() }
         onWake?()
     }
@@ -901,7 +912,7 @@ final class Ears: @unchecked Sendable {
             busyToldAt = Date()
             log("ears: the room's been talking (TV or people); after she answers, her name is needed")
         }
-        if listen && !busy { conversationUntil = mutedUntil.addingTimeInterval(7) }
+        if listen && !busy { windowHis = false; conversationUntil = mutedUntil.addingTimeInterval(7) }
         ownLine = line.lowercased()
         lastText = ""
         addressed = false

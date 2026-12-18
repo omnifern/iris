@@ -104,3 +104,20 @@ def test_a_press_that_ends_while_the_microphone_restarts_leaves_it_closed():
     assert stop < answered.index("then()")
     assert "self.engine.inputNode.removeTap(onBus: 0)" in answered[stop:stop + 200]
     assert "self.engine.stop()" in answered[stop:stop + 250]
+
+
+def test_a_line_taken_only_by_her_own_follow_up_window_is_marked():
+    """Her answer leaves her listening for a few seconds; the TV's next line, with no name in it, came in as theirs."""
+    heard = EARS[EARS.index("var heard = Heard(text: text, at: now, addressed: true"):]
+    heard = heard[:heard.index("handOver(")]
+    assert "if followUp && !windowHis && !pressing && HerName.toHer(text, followUp: false) == nil { heard.followUp = true }" in heard
+    # a window the person opened is theirs: Talk to her, their "stop"; one her answer opens is not
+    listen = EARS[EARS.index("func listenNow()"):]
+    assert "windowHis = true" in listen[:listen.index("onWake?()")]
+    stop = EARS[EARS.index("the person said stop while she talked"):]
+    assert "windowHis = true" in stop[:stop.index("newTask()")]
+    assert "if listen && !busy { windowHis = false; conversationUntil = mutedUntil.addingTimeInterval(7) }" in EARS
+    main = (Path(__file__).resolve().parents[1] / "app" / "Sources" / "Iris" / "main.swift").read_text(encoding="utf-8")
+    assert 'if h.followUp == true { heard["follow_up"] = true }' in main
+    api = (Path(__file__).resolve().parents[1] / "docs" / "API.md").read_text(encoding="utf-8")
+    assert '"follow_up": true' in api

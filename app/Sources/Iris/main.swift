@@ -192,6 +192,7 @@ final class App: NSObject, NSApplicationDelegate {
                                             "typed": h.typed ?? false]
                 for (k, v) in h.times ?? [:] { heard[k] = v }       // her stage times
                 if h.roomBusy == true { heard["room_busy"] = true }   // said over a talking room
+                if h.followUp == true { heard["follow_up"] = true }   // only a window her answer opened took it
                 reply(200, ["ok": true, "heard": heard])
             }
         case "/mouth/play":
