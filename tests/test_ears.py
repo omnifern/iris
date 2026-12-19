@@ -121,3 +121,13 @@ def test_a_line_taken_only_by_her_own_follow_up_window_is_marked():
     assert 'if h.followUp == true { heard["follow_up"] = true }' in main
     api = (Path(__file__).resolve().parents[1] / "docs" / "API.md").read_text(encoding="utf-8")
     assert '"follow_up": true' in api
+
+
+def test_a_wait_for_the_microphone_asked_while_another_is_out_runs_when_it_answers():
+    """One probe at a time: a press made, or hands-free switched on, while a restart's probe was still out was
+    dropped, so the microphone never opened for it."""
+    probe = EARS[EARS.index("private func whenMicAnswers"):]
+    assert "guard !probing else { afterProbe = then; return }" in probe
+    answered = probe[probe.index("DispatchQueue.main.async {"):]
+    assert answered.index("then()") < answered.index("if let next = self.afterProbe { self.afterProbe = nil; next() }")
+    assert "private var afterProbe: (() -> Void)?" in EARS

@@ -217,8 +217,11 @@ final class Ears: @unchecked Sendable {
     /// engine that isn't `running`: a press that ended in between left the microphone open.
     private var oldEngineOn = false
 
+    /// Asked for while a probe was out (a press, or hands-free switched on, as a restart waited): run by that answer.
+    private var afterProbe: (() -> Void)?
+
     private func whenMicAnswers(_ then: @escaping () -> Void) {
-        guard !probing else { return }                    // one probe at a time; its answer starts her ears
+        guard !probing else { afterProbe = then; return }  // one probe at a time; its answer runs this one too
         probing = true
         let answered = OSAllocatedUnfairLock(initialState: false)
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -240,6 +243,7 @@ final class Ears: @unchecked Sendable {
                     self.engine.stop()
                 }
                 then()
+                if let next = self.afterProbe { self.afterProbe = nil; next() }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + Ears.micAnswerS) { [weak self] in
