@@ -26,6 +26,9 @@ final class Ears: @unchecked Sendable {
         /// opened (Talk to her, a press, their "stop"). Often the TV's next line; an agent can answer it only when it
         /// clearly asks something.
         var followUp: Bool? = nil
+        /// Taken in a press of ⌃⌥⇧Space: the one sure sign it is the person (a TV can say her name, never press the
+        /// hotkey), so an agent may answer it aloud. Anything heard by voice alone is better shown than said.
+        var pressed: Bool? = nil
     }
 
     var onWake: (() -> Void)?
@@ -727,6 +730,7 @@ final class Ears: @unchecked Sendable {
             // her answer opened this window and the room's next line came in without her name: marked, so an agent
             // answers it only when it asks clearly
             if followUp && !windowHis && !pressing && HerName.toHer(text, followUp: false) == nil { heard.followUp = true }
+            if pressing { heard.pressed = true }
             if pressing { conversationUntil = .distantPast; pressTook = true }          // one ask a press
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }

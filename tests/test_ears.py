@@ -145,3 +145,16 @@ def test_a_press_the_microphone_never_answers_is_over_and_says_so():
     assert "guard let self, self.pressing, self.pressN == mine, !self.running else { return }" in bound
     assert bound.index("self.endPress()") < bound.index("self.onCantHear?(")
     assert "private var pressN = 0" in EARS
+
+
+def test_a_line_taken_in_a_press_is_marked_pressed_and_forwarded():
+    """A press is the one sure sign the line is the person's (a TV can say her name, never press the hotkey): what a
+    press takes carries pressed, and /ears/next passes it on so an agent may answer it aloud."""
+    assert "var pressed: Bool? = nil" in EARS
+    taken = EARS[EARS.index("var heard = Heard(text: text"):]
+    taken = taken[:taken.index("log(\"ears: heard")]
+    assert taken.index("if pressing { heard.pressed = true }") < taken.index("pressTook = true")
+    root = Path(__file__).resolve().parents[1]
+    main = (root / "app" / "Sources" / "Iris" / "main.swift").read_text(encoding="utf-8")
+    assert 'if h.pressed == true { heard["pressed"] = true }' in main
+    assert '"pressed": true' in (root / "docs" / "API.md").read_text(encoding="utf-8")

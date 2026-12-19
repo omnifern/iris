@@ -133,7 +133,7 @@ why: never as fine.
 
 | Request | Body | What it gives |
 |---|---|---|
-| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud. `"follow_up": true` when it was taken only because her own answer had left her listening, with no name in it: often the TV's next line, so answer it only when it clearly asks something |
+| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud. `"follow_up": true` when it was taken only because her own answer had left her listening, with no name in it: often the TV's next line, so answer it only when it clearly asks something. `"pressed": true` when it was taken in a press of ⌃⌥⇧Space, the one sure sign it is the person: safe to answer aloud |
 | `POST /ears/words` | `{"words": [str]}` | Names her recognizers should expect (up to 80) |
 | `GET /eyes/now` | none | The front app and window, and the text she read off each display. Off while you've paused her eyes |
 | `POST /iris/senses` | `{"ears_off_s": n, "eyes_off_s": n}` | Turns her ears or eyes off for a while (0 turns them back on). With Hands-Free off in her menu the reply has `"ears_press": "⌃⌥⇧Space"`: her microphone is closed until that press |
