@@ -131,3 +131,17 @@ def test_a_wait_for_the_microphone_asked_while_another_is_out_runs_when_it_answe
     answered = probe[probe.index("DispatchQueue.main.async {"):]
     assert answered.index("then()") < answered.index("if let next = self.afterProbe { self.afterProbe = nil; next() }")
     assert "private var afterProbe: (() -> Void)?" in EARS
+
+
+def test_a_press_the_microphone_never_answers_is_over_and_says_so():
+    """CoreAudio can hang opening an input for minutes, and a press waited with it: the microphone opened whenever
+    CoreAudio came back, long after the person had gone. A press still unanswered after micAnswerS ends and says so;
+    a newer press is never ended by an older one's timer."""
+    press = EARS[EARS.index("private func press()"):EARS.index("func start()")]
+    assert press.index("pressN += 1") < press.index("endPressUnlessAnswered()") < press.index("whenMicAnswers")
+    bound = EARS[EARS.index("private func endPressUnlessAnswered()"):]
+    bound = bound[:bound.index("\n    }\n") + 6]
+    assert "let mine = pressN" in bound and "Ears.micAnswerS" in bound
+    assert "guard let self, self.pressing, self.pressN == mine, !self.running else { return }" in bound
+    assert bound.index("self.endPress()") < bound.index("self.onCantHear?(")
+    assert "private var pressN = 0" in EARS

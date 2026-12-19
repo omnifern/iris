@@ -122,6 +122,7 @@ final class Ears: @unchecked Sendable {
     private var pressing = false
     /// This press gave her an ask (finish); without one, its end says she heard nothing.
     private var pressTook = false
+    private var pressN = 0                // each press numbered: an older press's timer never ends a newer one
     /// The microphone may be open now: hands-free, or a press of theirs.
     private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }
 
@@ -171,6 +172,10 @@ final class Ears: @unchecked Sendable {
         pressing = true
         pressTook = false
         openWindow()
+        // CoreAudio can hang opening an input for minutes, and the press waited with it: the microphone opened
+        // whenever it came back, long after they had gone. A press it hasn't answered by then is over, and says so.
+        pressN += 1
+        endPressUnlessAnswered()
         whenMicAnswers { [weak self] in
             guard let self, self.pressing, !self.running else { return }
             self.begin()
@@ -183,6 +188,16 @@ final class Ears: @unchecked Sendable {
             self.openWindow()                                            // from when it opened, not from the press
             self.newTask()
             self.onWake?()
+        }
+    }
+
+    /// A press whose microphone isn't open micAnswerS from now is over, and says so.
+    private func endPressUnlessAnswered() {
+        let mine = pressN
+        DispatchQueue.main.asyncAfter(deadline: .now() + Ears.micAnswerS) { [weak self] in
+            guard let self, self.pressing, self.pressN == mine, !self.running else { return }
+            self.endPress()
+            self.onCantHear?("I can't hear you: the microphone isn't answering. Type to me with ⌃⌥Space.")
         }
     }
 
