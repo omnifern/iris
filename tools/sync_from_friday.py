@@ -250,6 +250,7 @@ def sync(src: Path, dst: Path) -> None:
 
     _edit(dst / "Resources/Info.plist",
           ("<string>dev.heyfriday.iris</string>", "<string>app.iris.companion</string>"),
+          (r"(<key>CFBundleDisplayName</key><string>)[^<]*", r"\1Iris", True),
           (r"(NSMicrophoneUsageDescription</key><string>)[^<]*", r"\1Iris listens for her name, so you can talk to your AI agent out loud.", True),
           (r"(NSSpeechRecognitionUsageDescription</key><string>)[^<]*", r"\1Iris turns what you say to her into words on this Mac, so your agent can answer.", True),
           (r"(NSScreenCaptureUsageDescription</key><string>)[^<]*", r"\1Iris looks at your screens to react to what you're doing (and, if you allow it, to tell your agent).", True))
@@ -293,9 +294,9 @@ def sync(src: Path, dst: Path) -> None:
            "/// word; everything else waits as long as before, so \"Can you check\" isn't cut off.\n", True))
     _edit(s_dst / "main.swift",
           ('log("iris: awake")\n', 'log("iris: awake")\n        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Welcome.showIfFirstRun() }\n'),
-          (r"            //[^\n]*a Friday approval with Allow / Deny beside her[^\n]*\n[^\n]*\n",
-           "            // an approval your agent asks for, with Allow / Deny beside her; the click waits in\n"
-           "            // /iris/decisions for the agent, which acts on it once (agents/iris_mcp.py iris_ask)\n", True))
+          (r"            //[^\n]*approvals with Allow / Deny beside her[^\n]*\n[^\n]*\n",
+           "            // an approval your agent asks for, with Allow / Deny beside her, answered by the card itself\n"
+           "            // (ApprovalCard; agents/iris_mcp.py iris_ask waits for the click in /iris/decisions)\n", True))
     body = sorted(s_dst.glob("Body*.swift")) + [s_dst / "Menu.swift"]
     _edit_any(body,
           ('String(format: "Friday\'s answer to him is taking over %.0f s", Stages.impatientAfter)',
@@ -345,6 +346,9 @@ def sync(src: Path, dst: Path) -> None:
            "/// \"Paid\"). A click waits under its own token in /iris/day_state until the agent confirms it acted\n"
            "/// (/iris/day_ack). The card never takes your typing and stays out of screen shares and recordings; x hides\n"
            "/// it until you pick Show My Day in her menu.\n", True))
+    # Hands-free listens for her wake word, which here is Config.wakeWords ("iris"), not the agent's name.
+    _edit(s_dst / "HowIris.swift",
+          ("“Hey Friday”", "“Hey \\(Config.wakeWords.first?.capitalized ?? \"Iris\")”"))
     _edit(s_dst / "Sim.swift",
           (r"            // [^\n]*journaled \"woke: Friday asked\"[^\n]*\n",
            "            // a wake with no cause of its own, journaled as the agent's ask\n", True),
