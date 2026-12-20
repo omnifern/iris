@@ -45,6 +45,11 @@ final class Bubble {
     private var tailX: CGFloat = 0.5
     private var wave: Timer?
     private var shownAt = Date()
+    /// (D7, a yes/no beside Iris): the words of the answer the person tapped in her bubble (main.swift sends them the way
+    /// what the person types in her Ask box goes). Called once a bubble: the answers are gone as it is tapped.
+    var onAnswer: ((String) -> Void)?
+    /// How long a bubble that asks them stays up at least: time to read it and answer (link.cjs ANSWERS_HOLD_S).
+    nonisolated static let answersHoldS: Double = 45
 
     init() {
         window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 240, height: 60),
@@ -57,27 +62,53 @@ final class Bubble {
         window.ignoresMouseEvents = true
         window.sharingType = .none                       // out of screen shares until her body says otherwise (share)
         window.contentView = view
+        view.onPick = { [weak self] words in
+            guard let self, Date() <= self.hideAt else { return }
+            self.window.ignoresMouseEvents = true
+            log("bubble: the person answered (\(words.count) characters)")
+            self.onAnswer?(words)
+        }
+    }
+
+    /// (D7): the answers in Core's `ask` on /mouth/show, checked as Core checks them (core/reply_ask.clean) and
+    /// as the PC's link.cjs askAnswers does: a known kind, two to six options of plain words, each at most 80
+    /// characters, each once. Anything else is no answers (her words alone, as before). Pure, tested.
+    nonisolated static func answers(_ ask: Any?) -> [String] {
+        guard let ask = ask as? [String: Any], let kind = ask["kind"] as? String, ["yes_no", "choice"].contains(kind),
+              let opts = ask["options"] as? [Any] else { return [] }
+        var out: [String] = []
+        for case let o as String in opts where o.count <= 80 {
+            let w = o.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !w.isEmpty && !out.contains(w) { out.append(w) }
+        }
+        out = Array(out.prefix(6))
+        return out.count >= 2 ? out : []
     }
 
     /// Her menu's "Show Me in Screen Shares" (Menu.screenShares): her bubble follows her body.
     func share(_ type: NSWindow.SharingType) { window.sharingType = type }
 
     /// `voiced`: her voice is saying it now (the wave moves and the words keep her pace); otherwise they appear at once.
-    func say(_ text: String, for seconds: Double, tone: Tone = .calm, voiced: Bool = false) {
+    /// `answers`: what her reply asks them, as buttons under her words; a bubble with them takes their click
+    /// (on them only: BubbleView.hitTest), every other one lets clicks through, as before.
+    func say(_ text: String, for seconds: Double, tone: Tone = .calm, voiced: Bool = false, answers: [String] = []) {
         // no words, no bubble (review an empty cloud was put up, smaller than its own puffs)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         full = text
         shown = voiced ? 0 : text.count
         shownAt = Date()
         view.tone = tone
-        let size = view.fit(text)
+        view.answers = answers
+        window.ignoresMouseEvents = answers.isEmpty
+        let size = view.fit(text, answers: answers)
         window.setContentSize(size)
         view.frame = NSRect(origin: .zero, size: size)
         view.spoken = text
         view.text = voiced ? "" : text
         // accessibility pass: the bubble is drawn, so VoiceOver had nothing to read; it is told her words
+        let offered = answers.isEmpty ? "" : " Answers: " + answers.map(BubbleView.answerLabel).joined(separator: ", ")
         NSAccessibility.post(element: view, notification: .announcementRequested,
-                             userInfo: [.announcement: "Iris: \(text)", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+                             userInfo: [.announcement: "Iris: \(text)\(offered)", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         hideAt = Date().addingTimeInterval(Bubble.shownFor(text, seconds: seconds))
         window.alphaValue = 0
         window.orderFrontRegardless()
@@ -151,9 +182,9 @@ final class Bubble {
     nonisolated static func bob(_ t: Double) -> CGFloat { bobReach * CGFloat(sin(t * 2.2)) }
     nonisolated static let bobReach: CGFloat = 2
     /// Where the float puts her bubble at `t`: the bob, or still when they have System Settings › Accessibility ›
-    /// Display › Reduce motion on. Pure.
+    /// Display › Reduce motion on (UI audit: nothing of hers read that setting). Pure, tested.
     nonisolated static func floatOffset(_ t: Double, reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : bob(t) }
-    /// Their Reduce motion setting, read each time (it can change while she runs).
+    /// His Reduce motion setting, read each time (the person can change it while she runs).
     static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Scale her bubble about the tip of its tail (where she is), springy on the way in.
@@ -189,6 +220,7 @@ final class Bubble {
 
     func follow(_ pet: CGRect, avoid: [CGRect] = []) {
         if Date() > hideAt {
+            if !window.ignoresMouseEvents { window.ignoresMouseEvents = true }   // going: nothing to click
             if window.isVisible && window.alphaValue > 0.99 {
                 pop(from: 1, to: 0.7, spring: false)
                 NSAnimationContext.runAnimationGroup({ $0.duration = 0.22; window.animator().alphaValue = 0 },
@@ -224,6 +256,10 @@ final class BubbleView: NSView {
     var tone: Tone = .calm { didSet { needsDisplay = true } }
     /// Her whole line, for VoiceOver (the drawn text may type out a character at a time).
     var spoken = ""
+    /// (D7): the answers her reply offers them, as buttons under her words (none: her words alone).
+    var answers: [String] = [] { didSet { needsDisplay = true } }
+    /// A tap on an answer: its words (Bubble.onPick → main.swift). Once: the answers are cleared as it is tapped.
+    var onPick: ((String) -> Void)?
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
@@ -264,8 +300,75 @@ final class BubbleView: NSView {
         return min(most, max(72, longest.rounded(.up), (length / lines * 1.1).rounded(.up)))
     }
 
-    /// The bubble's size for the whole text (so it doesn't grow while typing).
-    func fit(_ text: String) -> NSSize {
+    // (D7, a yes/no beside Iris): her answers' buttons, page/bubble_shape.js's ANSWER line for line. A button is
+    // its label's width and `answerPad` each side; buttons sit side by side `answerGap` apart and go on to a next row
+    // when a row would pass the bubble's widest words; each row is centred, under her words, above the trail.
+    nonisolated static let answerH: CGFloat = 26
+    nonisolated static let answerPad: CGFloat = 12
+    nonisolated static let answerGap: CGFloat = 8
+    nonisolated static let answerRowGap: CGFloat = 6
+    nonisolated static let answerAbove: CGFloat = 8
+    nonisolated static var answersMax: CGFloat { maxW - pad.left - pad.right }
+    static var answerFont: NSFont {
+        let base = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        if let d = base.fontDescriptor.withDesign(.rounded), let f = NSFont(descriptor: d, size: 13) { return f }
+        return base
+    }
+
+    /// What a button says: the words it sends, first letter capitalised (FridayReplyAsk.label, the apps' buttons).
+    nonisolated static func answerLabel(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
+
+    /// Which buttons go on which row, and the block's size, for buttons `widths` wide. Pure, tested.
+    nonisolated static func answersBlock(_ widths: [CGFloat]) -> (rows: [[Int]], width: CGFloat, height: CGFloat) {
+        var rows: [[Int]] = [], row: [Int] = [], w: CGFloat = 0
+        for (i, bw) in widths.enumerated() {
+            let next = row.isEmpty ? bw : w + answerGap + bw
+            if !row.isEmpty && next > answersMax { rows.append(row); row = [i]; w = bw } else { row.append(i); w = next }
+        }
+        if !row.isEmpty { rows.append(row) }
+        let width = rows.map { r in r.reduce(0) { $0 + widths[$1] } + answerGap * CGFloat(r.count - 1) }.max() ?? 0
+        let height = rows.isEmpty ? 0 : CGFloat(rows.count) * answerH + CGFloat(rows.count - 1) * answerRowGap
+        return (rows, width, height)
+    }
+
+    /// Each button's rect in a bubble of `size` (y up): under her words, above the trail, each row centred. Pure, tested.
+    nonisolated static func answerRects(size: NSSize, widths: [CGFloat]) -> [NSRect] {
+        let a = answersBlock(widths)
+        var out = [NSRect](repeating: .zero, count: widths.count)
+        for (r, row) in a.rows.enumerated() {
+            let rowW = row.reduce(0) { $0 + widths[$1] } + answerGap * CGFloat(row.count - 1)
+            var x = size.width / 2 - rowW / 2
+            let y = trailH + pad.bottom + CGFloat(a.rows.count - 1 - r) * (answerH + answerRowGap)
+            for i in row { out[i] = NSRect(x: x, y: y, width: widths[i], height: answerH); x += widths[i] + answerGap }
+        }
+        return out
+    }
+
+    /// Each answer's button width, in its own type.
+    func answerWidths(_ answers: [String]) -> [CGFloat] {
+        answers.map { (BubbleView.answerLabel($0) as NSString).size(withAttributes: [.font: BubbleView.answerFont]).width.rounded(.up)
+            + 2 * BubbleView.answerPad }
+    }
+
+    private var answerRects: [NSRect] { BubbleView.answerRects(size: bounds.size, widths: answerWidths(answers)) }
+
+    // a click counts only on a button: anywhere else in her bubble does nothing
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let p = convert(point, from: superview)
+        return answerRects.contains { $0.contains(p) } ? self : nil
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }     // her panel never takes focus
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        guard let i = answerRects.firstIndex(where: { $0.contains(p) }) else { return }
+        let words = answers[i]
+        answers = []
+        onPick?(words)
+    }
+
+    /// The bubble's size for the whole text (so it doesn't grow while typing), with room under its words for
+    /// `answers`' buttons.
+    func fit(_ text: String, answers: [String] = []) -> NSSize {
         // no height cap: a long line was cut at 400 pt
         let p = BubbleView.pad
         func block(_ width: CGFloat) -> NSRect {
@@ -280,9 +383,11 @@ final class BubbleView: NSView {
         let r = block(BubbleView.wrapWidth(length: one.width, lineHeight: lineHeight,
                                            most: BubbleView.maxW - BubbleView.waveW, longest: longest))
         // never smaller than its own puffs and trail, whatever the words
-        return NSSize(width: max(96, ceil(r.width) + p.left + p.right + BubbleView.waveW),
+        let a = BubbleView.answersBlock(answerWidths(answers))
+        let under = a.rows.isEmpty ? 0 : a.height + BubbleView.answerAbove
+        return NSSize(width: max(96, ceil(r.width) + p.left + p.right + BubbleView.waveW, ceil(a.width) + p.left + p.right),
                       height: max(BubbleView.trailH + 2 * BubbleView.puff + BubbleView.edge,
-                                  ceil(r.height) + p.top + p.bottom + BubbleView.trailH))
+                                  ceil(r.height) + p.top + p.bottom + BubbleView.trailH + under))
     }
 
     /// One round piece of her bubble: a puff of the cloud's edge, or one of the small bubbles of its trail.
@@ -351,6 +456,22 @@ final class BubbleView: NSView {
                 NSBezierPath(roundedRect: bar, xRadius: 1.2, yRadius: 1.2).fill()
             }
         }
+        // her answers' buttons under her words: their to tap, so there at once, never typed out
+        let widths = answerWidths(answers)
+        let rects = BubbleView.answerRects(size: bounds.size, widths: widths)
+        let under = answers.isEmpty ? 0 : BubbleView.answersBlock(widths).height + BubbleView.answerAbove
+        let labelAttrs: [NSAttributedString.Key: Any] = [.font: BubbleView.answerFont, .foregroundColor: ink]
+        for (i, r) in rects.enumerated() {
+            let pill = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
+            edgeColor.withAlphaComponent(0.35).setFill()
+            pill.fill()
+            edgeColor.setStroke()
+            pill.lineWidth = 1.5
+            pill.stroke()
+            let label = BubbleView.answerLabel(answers[i]) as NSString
+            let ls = label.size(withAttributes: labelAttrs)
+            label.draw(at: NSPoint(x: r.midX - ls.width / 2, y: r.midY - ls.height / 2), withAttributes: labelAttrs)
+        }
         // her whole line is laid out where it will sit and the part not yet said is left clear: typed out a letter
         // at a time, centred words slid sideways with every letter and a word jumped lines as it outgrew one
         let whole = spoken.hasPrefix(text) ? spoken : text
@@ -359,9 +480,9 @@ final class BubbleView: NSView {
         if said < line.length {
             line.addAttribute(.foregroundColor, value: NSColor.clear, range: NSRange(location: said, length: line.length - said))
         }
-        line.draw(with: NSRect(x: p.left + BubbleView.waveW / 2, y: BubbleView.trailH + p.bottom - 2,
+        line.draw(with: NSRect(x: p.left + BubbleView.waveW / 2, y: BubbleView.trailH + p.bottom - 2 + under,
                                width: bounds.width - p.left - p.right - BubbleView.waveW,
-                               height: bounds.height - p.top - p.bottom - BubbleView.trailH + 2),
+                               height: bounds.height - p.top - p.bottom - BubbleView.trailH + 2 - under),
                   options: [.usesLineFragmentOrigin])
     }
 }

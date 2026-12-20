@@ -52,10 +52,11 @@ extension Body {
 
     /// Friday's words shown without a voice (/mouth/show): the bubble, her face to them, and her lips
     /// moving for about as long as the words take to say (never the whole time the bubble stays up).
-    func showing(_ text: String, seconds: Double, tone: Tone = .calm) {
+    /// `answers`: what her reply asks them, as buttons in her bubble.
+    func showing(_ text: String, seconds: Double, tone: Tone = .calm, answers: [String] = []) {
         answerCame()
         turnToHim()
-        say(text, for: seconds, tone: tone)
+        say(text, for: seconds, tone: tone, answers: answers)
         talkUntil = world.now.addingTimeInterval(min(seconds, max(0.8, min(3.5, Double(text.count) / 14))))
         trace?("speaking", ["seconds": seconds, "voiced": false])
     }
@@ -83,10 +84,10 @@ extension Body {
     }
 
     /// Her bubble: shown text, and when it's up (the simulator checks where it lands).
-    func say(_ text: String, for seconds: Double, tone: Tone = .calm, voiced: Bool = false) {
+    func say(_ text: String, for seconds: Double, tone: Tone = .calm, voiced: Bool = false, answers: [String] = []) {
         // no words: no bubble, and none recorded as up (the simulator would read a bubble that isn't there)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        bubble?.say(text, for: seconds, tone: tone, voiced: voiced)
+        bubble?.say(text, for: seconds, tone: tone, voiced: voiced, answers: answers)
         bubbleText = text
         bubbleUntil = world.now.addingTimeInterval(seconds + Double(text.count) * 0.03)
     }

@@ -80,14 +80,10 @@ final class App: NSObject, NSApplicationDelegate {
         body.view?.setAccessibilityHelp("Click to see your day. Right-click for her menu: how she is, and her settings.")
         ApprovalCard.shared.onDecided = { [weak self] choice, what in self?.body.approvalAnswered(choice, what: what) }
         body.onAsk = { [weak self] in
-            AskBox.shared.show { text in
-                let at = self?.ears.typed(text)
-                self?.body.bubble?.say("“\(text)”", for: 4)
-                guard let at else { return }
-                self?.body.awaitingAnswer()      // a typed ask shows her thinking at once, as a spoken one does
-                self?.untaken(at)
-            }
+            AskBox.shared.show { text in self?.askTyped(text) }
         }
+        // (D7, a yes/no beside Iris): an answer tapped in her bubble goes as if the person typed those words in her box
+        body.bubble?.onAnswer = { [weak self] words in self?.askTyped(words) }
         AskHotKey.register({ [weak self] in self?.body.onAsk?() }, talk: { [weak self] in self?.ears.listenNow() })
 
         mouth.onStart = { [weak self] text, secs, listen, tone in
@@ -104,6 +100,16 @@ final class App: NSObject, NSApplicationDelegate {
         do { try link?.start() } catch { log("link failed: \(error)") }
         log("iris: awake")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Welcome.showIfFirstRun() }
+    }
+
+    /// What the person typed in her Ask box, or the answer the person tapped in her bubble: to Friday the way her ears' words go,
+    /// shown in her bubble, and said if Friday doesn't take it (untaken).
+    private func askTyped(_ text: String) {
+        let at = ears.typed(text)
+        body.bubble?.say("“\(text)”", for: 4)
+        guard let at else { return }
+        body.awaitingAnswer()          // a typed or tapped ask shows her thinking at once, as a spoken one does (and as the PC does)
+        untaken(at)
     }
 
     /// their ask (spoken or typed) queued at `at`, looked at again after Stages.askWaitS: still in her queue,
@@ -213,13 +219,17 @@ final class App: NSObject, NSApplicationDelegate {
             reply(200, ["ok": true, "seconds": secs])
         case "/mouth/show":
             let text = body["text"] as? String ?? ""
-            let secs = (body["seconds"] as? Double) ?? 6
+            // (D7, a yes/no beside Iris): what her reply asks them (Core's "ask"), as buttons in her bubble, up
+            // long enough to answer; an ask that doesn't check out is her words alone, as before
+            let answers = Bubble.answers(body["ask"])
+            let asked = (body["seconds"] as? Double) ?? 6
+            let secs = answers.isEmpty ? asked : max(asked, Bubble.answersHoldS)
             let tone = Tone(body["tone"] as? String)                  // how much it matters (her bubble's colour)
             // a line with no words is refused: she would wake, turn and move her lips over an empty bubble
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return reply(400, ["ok": false, "reason": "no_text"])
             }
-            main { self.body.showing(text, seconds: secs, tone: tone); return (200, ["ok": true]) }
+            main { self.body.showing(text, seconds: secs, tone: tone, answers: answers); return (200, ["ok": true]) }
         case "/hands/type":
             let text = body["text"] as? String ?? ""
             hands { Hands.type(text) ? (200, ["ok": true]) : (403, ["ok": false, "reason": "accessibility_not_allowed"]) }

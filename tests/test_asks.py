@@ -17,9 +17,15 @@ def test_a_spoken_ask_shows_her_thinking():
 
 
 def test_a_typed_ask_shows_her_thinking_once_it_is_queued():
-    typed = _block("body.onAsk")
+    assert "self?.askTyped(text)" in _block("body.onAsk"), "her Ask box goes the one way a typed ask goes"
+    typed = MAIN[MAIN.index("private func askTyped"):]
+    typed = typed[:typed.index("\n    }\n")]
     queued = typed.index("ears.typed(text)")
     thinking = typed.index("awaitingAnswer()")
     assert queued < thinking, "only an ask that was queued puts her in her thinking pose"
     assert "guard let at" in typed[queued:thinking], "a typed ask that wasn't queued leaves her as she was"
     assert typed.index("untaken(at)") > thinking
+
+
+def test_an_answer_tapped_in_her_bubble_goes_as_a_typed_ask():
+    assert "body.bubble?.onAnswer = { [weak self] words in self?.askTyped(words) }" in MAIN

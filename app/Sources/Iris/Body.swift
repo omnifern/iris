@@ -176,6 +176,27 @@ final class Body {
         ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensAsleep = false; self?.updateDrawing() }
         }
+        // the screens-asleep notice and the occlusion state both missed a display that slept on its own (the
+        // Dell, their Mac idle 11 h): "no drawables" every few seconds and 8% CPU drawing to a dark screen. Every
+        // online display asleep is read from CoreGraphics itself, every 5 s.
+        let poll = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkDisplays() }
+        }
+        RunLoop.main.add(poll, forMode: .common)
+    }
+
+    private var displaysAsleep = false
+
+    /// Whether every online display is asleep (CGDisplayIsAsleep), as of now; a change redraws or pauses her.
+    func checkDisplays() {
+        var count: UInt32 = 0
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return }
+        let asleep = count > 0 && ids.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+        if asleep != displaysAsleep {
+            displaysAsleep = asleep
+            updateDrawing()
+        }
     }
 
     /// Her body's clock: 60 Hz awake, 30 asleep (her breathing needs no more, and 1/30 s stays under
@@ -193,7 +214,7 @@ final class Body {
     /// into a window that can't be drawn said "no drawables available" every few seconds while they were away.
     func updateDrawing() {
         guard let view, let window else { return }
-        let seen = !screensAsleep && window.occlusionState.contains(.visible) && alpha > 0
+        let seen = !screensAsleep && !displaysAsleep && window.occlusionState.contains(.visible) && alpha > 0
         if view.isPaused == seen {
             view.isPaused = !seen
             log("body: drawing \(seen ? "again" : "paused: her window can't be seen")")
