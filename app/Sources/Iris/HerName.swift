@@ -48,18 +48,23 @@ enum HerName {
         return nil
     }
 
-    /// Whether her name opens `text`, alone or after a greeting ("hey Iris …"); further in, it's part of what's said.
-    static func opens(_ text: String) -> Bool {
-        let low = text.lowercased()
-        if misheard(low) != nil { return true }
-        return wakeWords.contains { w in
-            guard let r = low.range(of: "\\b\(w)\\b", options: .regularExpression) else { return false }
-            return low[..<r.lowerBound].range(of: greetingOnly, options: .regularExpression) != nil
-        }
-    }
-
     /// Where her name (or a known mishearing of it) ends in `text`, the earliest one said to her; nil: not in it.
     static func end(in text: String) -> String.Index? {
+        guard let r = span(in: text) else { return nil }
+        return r.upperBound
+    }
+
+    /// Whether her name opens what was heard (only a greeting before it: "hey Iris …", "Iris, …"). On a PC, a TV line
+    /// of 24 words with her name in the middle (recognizer confidence 0.23) was taken as said to her and answered aloud.
+    /// Of the 86 phrases her ears took as hers, every one the person said had her name first or after "hey"; over a
+    /// talking room, a name further in is the room's (Ears.finish).
+    static func opens(_ text: String) -> Bool {
+        guard let r = span(in: text) else { return false }
+        return String(text[..<r.lowerBound]).lowercased().range(of: greetingOnly, options: .regularExpression) != nil
+    }
+
+    /// Her name (or a known mishearing of it) in `text`, the earliest one said to her; nil: not in it.
+    static func span(in text: String) -> Range<String.Index>? {
         let low = text.lowercased()
         var best: Range<String.Index>?
         for w in wakeWords {
@@ -74,8 +79,10 @@ enum HerName {
         }
         if let r = misheard(low), best == nil || r.lowerBound < best!.lowerBound { best = r }
         guard let r = best else { return nil }
-        return text.index(text.startIndex, offsetBy: low.distance(from: low.startIndex, to: r.upperBound),
-                          limitedBy: text.endIndex) ?? text.endIndex
+        func at(_ i: String.Index) -> String.Index {
+            text.index(text.startIndex, offsetBy: low.distance(from: low.startIndex, to: i), limitedBy: text.endIndex) ?? text.endIndex
+        }
+        return at(r.lowerBound)..<at(r.upperBound)
     }
 
     /// What the person said after her name in `text` (all of it for a follow-up); nil when her name isn't in it
