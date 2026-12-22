@@ -199,7 +199,9 @@ _STRING = re.compile(r'"(?:[^"\\\n]|\\\((?:[^"()\n]|"(?:[^"\\\n]|\\.)*"|\([^"()\
 
 # Inside her own sentences (what she logs as her reason, and the events agents read) "the person" reads badly twice in
 # one line, so the possessive is "their" there.
-STRING_PERSON = [(r"\bhis\b", "their")] + PERSON[1:]
+# "his" with punctuation right after it stands for a noun ("not his.", "type along with his,"): "theirs". At the end of
+# a line it is not (a comment wraps: "toward his\n// cursor"). A sentence that opens with "His" opens with "Their".
+STRING_PERSON = [(r"\bhis\b(?=\s*[.,;:)!?])", "theirs"), (r"\bHis\b", "Their"), (r"\bhis\b", "their")] + PERSON[1:]
 
 
 def person_in_strings(text: str) -> str:

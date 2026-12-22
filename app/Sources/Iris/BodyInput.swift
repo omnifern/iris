@@ -72,7 +72,7 @@ extension Body {
         readInto(now)
         keyTimes.append(now)
         keyTimes.removeAll { now.timeIntervalSince($0) > 3 }
-        // her hands type along with their, one tap per key
+        // her hands type along with theirs, one tap per key
         typingHand.toggle()
         if typingHand { armL.kick(7); armR.kick(-3) } else { armR.kick(7); armL.kick(-3) }
         tilt.kick(CGFloat.rnd(-0.4...0.4))

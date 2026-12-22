@@ -47,7 +47,7 @@ protocol World: AnyObject, Sendable {          // main-actor, so every world is 
     /// posts don't count).
     var handsIdle: Double { get }
     var accessibility: Bool { get }
-    /// His windows on screen, frontmost first, at most `maxAge` seconds old.
+    /// Their windows on screen, frontmost first, at most `maxAge` seconds old.
     func windows(maxAge: Double) -> [SeenWindow]
     /// Music is playing: a music app (or a music page's browser) making sound now.
     var musicPlaying: Bool { get }

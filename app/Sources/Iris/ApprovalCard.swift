@@ -57,7 +57,7 @@ final class ApprovalCard: NSObject {
         }
     }
 
-    /// His clicks Core hasn't confirmed yet. Read, not taken (review emptied on read while Core waited 3 s
+    /// Their clicks Core hasn't confirmed yet. Read, not taken (review emptied on read while Core waited 3 s
     /// for her busy main thread, a click was lost without a word); Core confirms each it decided (ack). One older
     /// than 10 minutes is dropped: an approval runs out by then.
     func pendingDecisions() -> [[String: String]] {
@@ -177,7 +177,7 @@ final class ApprovalCard: NSObject {
     @objc private func denied() { decide("reject") }
 
     /// `Iris --approval-check` presses a button as their click would ("approve" or "reject"); nothing else calls it.
-    /// True when it was taken as a click (a card up, its buttons on), as decide takes their.
+    /// True when it was taken as a click (a card up, its buttons on), as decide takes theirs.
     func press(_ choice: String) -> Bool {
         let before = decisions.count
         decide(choice)

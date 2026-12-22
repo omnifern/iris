@@ -470,7 +470,7 @@ extension Body {
 
     // MARK: where the action is
     //
-    // His front window is where their day is happening. Once it has settled on their other screen
+    // Their front window is where their day is happening. Once it has settled on their other screen
     // (moved there, or the person clicked into a window there) for 20 s with them there too, she notices
     // and crosses over to sit near it — walking to the edge and hopping across as always. On her
     // own screen she drifts, slowly, to a spot beside it (never under their caret or field: the
@@ -563,7 +563,7 @@ extension Body {
         return world.screens.firstIndex { $0.frame.minX <= mid && mid < $0.frame.maxX }
     }
 
-    /// His other screen, when their front window has settled there for Body.frontStay (2 min) and they're working there
+    /// Their other screen, when their front window has settled there for Body.frontStay (2 min) and they're working there
     /// too (their caret or cursor) — and not just after the person carried her here, unless the person moved it since.
     private var frontInvite: Int? {
         guard let f = frontScreen, f < world.screens.count, f != myScreenIndex, hisScreen == f,
@@ -632,7 +632,7 @@ extension Body {
 
     /// Where she sits while a call is on or their film fills a screen, or nil. A call: out of its
     /// way — on the screen without the call, in the corner farthest from it (one screen: the corner
-    /// farthest from the call's window). His film: the corner of their other screen nearest it, to watch.
+    /// farthest from the call's window). Their film: the corner of their other screen nearest it, to watch.
     private func watchCorner() -> CGFloat? {
         let w = Body.size.width, screens = world.screens
         guard !screens.isEmpty else { return nil }

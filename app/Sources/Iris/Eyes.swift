@@ -222,7 +222,7 @@ final class Eyes: @unchecked Sendable {
                        displays: displays.map { ($0.displayID, $0.frame) })
     }
 
-    /// His windows from the window server's list: on the normal layer, not hers, named, wider than 40 pt, each with
+    /// Their windows from the window server's list: on the normal layer, not hers, named, wider than 40 pt, each with
     /// the display its middle is on (pure, tested).
     static func windows(from list: [[String: Any]], mine: Int32, displays: [(id: UInt32, frame: CGRect)]) -> [Win] {
         list.compactMap { w -> Win? in
@@ -459,7 +459,7 @@ final class Eyes: @unchecked Sendable {
             }
             out["windows"] = windows.map { ["app": $0.app, "title": $0.title, "display": $0.display ?? 0, "frame": $0.frame] }
             // the display their focused window is on — where their typing goes, so where its
-            // output appears (her reflexes took Claude's output on their other screen as their)
+            // output appears (her reflexes took Claude's output on their other screen as theirs)
             if let f = focused,
                let d = displays.values.first(where: { $0.frame.count == 4
                    && CGRect(x: $0.frame[0], y: $0.frame[1], width: $0.frame[2], height: $0.frame[3])
@@ -535,7 +535,7 @@ final class Eyes: @unchecked Sendable {
     nonisolated(unsafe) private static var lastRegular: NSRunningApplication?
     private static let workingLock = NSLock()
 
-    /// His focused window's frame in the window server's coordinates (y down from the primary's top).
+    /// Their focused window's frame in the window server's coordinates (y down from the primary's top).
     static func focusedFrame() -> CGRect? {
         guard AXIsProcessTrusted(), let app = Eyes.workingApp else { return nil }
         let ax = AXQuick.app(app.processIdentifier)        // review Link's queue waits on this

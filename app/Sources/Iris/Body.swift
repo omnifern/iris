@@ -392,7 +392,7 @@ final class Body {
         }
     }
 
-    /// the person answered Friday's approval on the card beside her (ApprovalCard). His
+    /// the person answered Friday's approval on the card beside her (ApprovalCard). Their
     /// Allow gets her bow ("thank you"), its why the request the person allowed; a Deny gets nothing of hers (Friday's
     /// "Okay, I won't" says it). Never asleep, carried or listening.
     func approvalAnswered(_ choice: String, what: String) {
@@ -522,7 +522,7 @@ final class Body {
     var performMoves = false
     var noticedAt = world.now             // when the person last paid her any attention
     var events: [String] = []          // what happened since her mind last thought
-    // His pets, shoos and drags with their times (/iris/health "touches"), kept, not taken:
+    // Their pets, shoos and drags with their times (/iris/health "touches"), kept, not taken:
     // Core's reflex reads them every tick to learn which of her reactions the person likes.
     var touches: [(what: String, at: Date)] = []
     var workingAlong = false

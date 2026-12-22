@@ -128,7 +128,7 @@ enum Stages {
 
     /// Her laptop was out, typing along with them, at least this long of their typing when it goes away (Body.typeAlongHoldS
     /// after their last key, or a walk with a reason once they have stopped): she gets up and stretches ("yoga", "stretch
-    /// break, calm"). His keys have rested at least quietFor first: a clip that stood her up mid-typing is no end of it.
+    /// break, calm"). Their keys have rested at least quietFor first: a clip that stood her up mid-typing is no end of it.
     static let longTypeAlong: Double = 1200
     static let quietFor: Double = 20
     /// At most one stretch of hers in this long, and none this soon after Friday's own stretch nudge
@@ -193,7 +193,7 @@ enum Stages {
 
     // MARK: her day card on demand
 
-    /// His pointer this far outside her and the card is "well away": the peek goes.
+    /// Their pointer this far outside her and the card is "well away": the peek goes.
     static let peekAwayAt: Double = 240
     /// A peek is up at most this long: it never stays on its own.
     static let peekMostS: Double = 60

@@ -30,7 +30,7 @@ enum OwnVoice {
     }
 
     /// He said "stop" (or "wait", "hold on" …) while she talked: one said more often in what her ears heard than in
-    /// the line she is saying. `heard` is the task's words so far, which hold her line as well as their.
+    /// the line she is saying. `heard` is the task's words so far, which hold her line as well as theirs.
     static func stopSaid(_ heard: String, ownLine: String) -> Bool {
         let low = words(heard).joined(separator: " "), own = words(ownLine).joined(separator: " ")
         return stopPhrases.contains { count($0, in: low) > count($0, in: own) }
@@ -53,7 +53,7 @@ enum OwnVoice {
             return false                                   // her question, answered without its lead-in
         }
         // review 38: an echo begins and ends on her words; their own word before or after hers ("cancel the meeting at
-        // 3 with sam" after "The meeting is at 3 with Sam.", "…with sam right") makes it their. A misheard first or
+        // 3 with sam" after "The meeting is at 3 with Sam.", "…with sam right") makes it theirs. A misheard first or
         // last word lets an echo through, the safer way to be wrong: the fresh task after her line is the guard.
         let set = Set(hers)
         guard let f = w.first, let l = w.last, set.contains(f), set.contains(l) else { return false }

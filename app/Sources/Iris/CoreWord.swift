@@ -21,7 +21,7 @@ final class CoreWord {
         return ["ok": true, "asks": asks.map { ["token": $0.token, "do": $0.what] }]
     }
 
-    /// His click: "quiet" (an hour) or "talk" (quiet over), for Core's next look.
+    /// Their click: "quiet" (an hour) or "talk" (quiet over), for Core's next look.
     func ask(_ what: String) {
         asks.removeAll { $0.what == "quiet" || $0.what == "talk" }      // the latest click is what the person wants
         asks.append((token: UUID().uuidString, what: what, at: Date()))

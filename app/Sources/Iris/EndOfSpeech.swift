@@ -23,12 +23,12 @@ enum EndOfSpeech {
         text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
     }
 
-    /// His last word plainly goes on ("remind me to …").
+    /// Their last word plainly goes on ("remind me to …").
     static func trailing(_ text: String) -> Bool {
         words(text).last.map { goesOn.contains($0) } ?? false
     }
 
-    /// His ask closes itself: a closing word, or a closing pair, after at least one word of the ask.
+    /// Their ask closes itself: a closing word, or a closing pair, after at least one word of the ask.
     static func closes(_ text: String) -> Bool {
         let w = words(text)
         guard w.count >= 2, let last = w.last else { return false }

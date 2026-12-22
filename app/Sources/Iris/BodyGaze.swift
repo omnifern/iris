@@ -22,7 +22,7 @@ extension Body {
     //
     // In order: Friday speaking through her, or them
     // talking (the mic heard words): she looks at them, out of the screen, her head toward where the person
-    // works. His caret while the person types. His cursor when it's near her (600 pt). Otherwise where their
+    // works. Their caret while the person types. Their cursor when it's near her (600 pt). Otherwise where their
     // screen last changed (her eyes' glance, the last 6 s), else their front window. A new window, a
     // new app, a click, a notification are quick glances that hold her eyes a moment (lookToward
     // with snap ≥ 0.5) before this resumes. Her rig moves the eyes and turns, nods and tilts the

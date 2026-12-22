@@ -14,7 +14,7 @@ final class DayCard: NSObject {
     private var at: Date?
     private var panel: NSPanel?
     private var refresh = false
-    /// His clicks on a row's button, each under its own token, kept until Core confirms it acted
+    /// Their clicks on a row's button, each under its own token, kept until Core confirms it acted
     /// (/iris/day_ack): Core takes them on its next look (2 s) and acts once (core/iris_day_card.act_on).
     private var acts: [(token: String, id: String)] = []
     private var buttons: [NSButton: String] = [:]

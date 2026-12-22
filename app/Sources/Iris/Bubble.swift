@@ -184,7 +184,7 @@ final class Bubble {
     /// Where the float puts her bubble at `t`: the bob, or still when they have System Settings › Accessibility ›
     /// Display › Reduce motion on (UI audit: nothing of hers read that setting). Pure, tested.
     nonisolated static func floatOffset(_ t: Double, reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : bob(t) }
-    /// His Reduce motion setting, read each time (the person can change it while she runs).
+    /// Their Reduce motion setting, read each time (the person can change it while she runs).
     static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Scale her bubble about the tip of its tail (where she is), springy on the way in.

@@ -181,3 +181,21 @@ def test_a_paren_that_is_the_first_users_ask_goes_whole():
         '/// "How Iris is", the top of her menu: her'                                  # a date before it too
     line = "        let t = NSTrackingArea(rect: bounds, options: [.activeAlways], owner: self)"
     assert scrub_comments(line) == line                                         # code is not a comment
+
+
+def test_his_standing_alone_is_theirs_and_his_at_a_sentence_start_is_their():
+    from sync_from_friday import person_in_comments
+    assert person_in_comments("    /// What she is saying right now, lowercased: her own words heard back are not his.") == \
+        "    /// What she is saying right now, lowercased: her own words heard back are not theirs."
+    assert person_in_comments("        // in a press every word is his. Her name counts only when it opens it") == \
+        "        // in a press every word is theirs. Her name counts only when it opens it"
+    assert person_in_comments("        // her hands type along with his, one tap per key") == \
+        "        // her hands type along with theirs, one tap per key"
+    assert person_in_comments("    // works. His caret while he types. His cursor when it's near her (600 pt).") == \
+        "    // works. Their caret while the person types. Their cursor when it's near her (600 pt)."
+    assert person_in_comments("    // his pointer resting on her, his own screen") == \
+        "    // their pointer resting on her, their own screen"
+    assert person_in_comments('    q.sync { off = 1 }   // his "stop watching" outlives her restart') == \
+        '    q.sync { off = 1 }   // their "stop watching" outlives her restart'
+    assert person_in_comments("    /// not asked and not answering his hand (a nod when his") == \
+        "    /// not asked and not answering their hand (a nod when their"                  # a comment wrapping on

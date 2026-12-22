@@ -16,7 +16,7 @@ final class SimWorld: World {
     var now: Date
     var screens: [Display]
     var mouse = CGPoint.zero
-    /// His windows, frontmost first. `window` is the front one (id 1 when a scenario names only it).
+    /// Their windows, frontmost first. `window` is the front one (id 1 when a scenario names only it).
     var wins: [SeenWindow] = []
     var window: CGRect? {
         get { wins.first?.frame }
@@ -978,7 +978,7 @@ final class Analyzer {
         }
         // walking, hopping or playing a clip is doing something the whole time it lasts
         if !face.act.isEmpty || moving { stir = true }
-        // (on her laptop her hands type along with their: that is doing something, not sitting and blinking)
+        // (on her laptop her hands type along with theirs: that is doing something, not sitting and blinking)
         if stir || !present || asleep || pose == "laptop" { lastStir = t }
         if present && !asleep { c["still_max_present_s"] = max(c["still_max_present_s"] ?? 0, t - lastStir) }
     }
