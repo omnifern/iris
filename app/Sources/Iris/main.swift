@@ -163,6 +163,12 @@ final class App: NSObject, NSApplicationDelegate {
             } }
         case "/eyes/now":
             reply(200, eyes.now())
+        case "/eyes/page":
+            // the page in their front browser window ("summarize this page"); never while her eyes are paused.
+            // Read off the main thread: one read can walk up to 1500 Accessibility elements
+            if let p = eyes.pausedUntil { return reply(409, ["ok": false, "reason": "paused", "paused_until": p.timeIntervalSince1970]) }
+            if !Hands.permitted { return reply(409, ["ok": false, "reason": "needs_accessibility"]) }
+            DispatchQueue.global(qos: .userInitiated).async { reply(200, ["ok": true, "page": Hands.frontPage() ?? NSNull()]) }
         case "/iris/senses":
             // "stop watching my screen / stop listening" (an hour), "watch again / listen again" (0)
             let ears = body["ears_off_s"] as? Double

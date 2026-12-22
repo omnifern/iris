@@ -192,6 +192,60 @@ enum Hands {
             ?? NSWorkspace.shared.runningApplications.first { ($0.localizedName ?? "").lowercased().contains(n) }
     }
 
+    /// "summarize this page" with no link: the page in their browser window nearest the front (they are typing in
+    /// their agent, so the browser is rarely frontmost). Safari's window gives its AXDocument; a Chromium browser's
+    /// AXWebArea gives AXURL. Only https/http pages; nil when no browser window is on screen or it shows no page.
+    static let browsers: Set<String> = ["Safari", "Google Chrome", "Arc", "Microsoft Edge", "Brave Browser", "Chromium",
+                                        "Vivaldi", "Opera"]
+    /// (measured with Safari behind the agent's window): the first read right after Safari opened, and one 4 s after
+    /// the agent came to the front, found no page (Safari's AXMainWindow "cannot complete", -25204, or a window whose
+    /// web area wasn't in its tree yet), while reads 20 s and 75 s later found it every time. People ask "summarize this
+    /// page" just after switching to their agent, so a browser window on screen that gives no page is read again, twice,
+    /// 0.4 s apart, with no new try begun after 2.6 s (an agent waiting 6 s for her answer fits; one try is at most ~2 s of
+    /// Accessibility timeouts). No browser on screen is said at once.
+    static func frontPage() -> [String: Any]? {
+        let start = Date()
+        for attempt in 0..<3 {
+            let (sawBrowser, page) = frontPageOnce()
+            if page != nil || !sawBrowser { return page }
+            if attempt == 2 || Date().timeIntervalSince(start) > 2.6 { break }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        return nil
+    }
+
+    private static func frontPageOnce() -> (sawBrowser: Bool, page: [String: Any]?) {
+        guard permitted else { return (false, nil) }
+        let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                    as? [[String: Any]]) ?? []
+        guard let top = list.first(where: { ($0[kCGWindowLayer as String] as? Int) == 0
+                                            && browsers.contains($0[kCGWindowOwnerName as String] as? String ?? "") }),
+              let pid = top[kCGWindowOwnerPID as String] as? pid_t else { return (false, nil) }
+        let appName = top[kCGWindowOwnerName as String] as? String ?? ""
+        let root = AXQuick.app(pid)
+        AXUIElementSetMessagingTimeout(root, 1.0)
+        guard let w = (attr(root, kAXMainWindowAttribute) ?? attr(root, kAXFocusedWindowAttribute)),
+              CFGetTypeID(w) == AXUIElementGetTypeID() else { return (true, nil) }
+        let win = w as! AXUIElement
+        var url = attr(win, kAXDocumentAttribute) as? String
+        if url == nil {
+            var seen = 0
+            func find(_ e: AXUIElement, _ depth: Int) -> String? {
+                guard depth < 12, seen < 1500 else { return nil }
+                seen += 1
+                if (attr(e, kAXRoleAttribute) as? String) == "AXWebArea" {
+                    if let u = attr(e, "AXURL") { return (u as? URL)?.absoluteString ?? (u as? String) }
+                }
+                for c in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { if let u = find(c, depth + 1) { return u } }
+                return nil
+            }
+            url = find(win, 0)
+        }
+        guard let u = url, u.hasPrefix("https://") || u.hasPrefix("http://") else { return (true, nil) }
+        return (true, ["app": appName, "url": String(u.prefix(2000)),
+                       "title": String((attr(win, kAXTitleAttribute) as? String ?? "").prefix(200))])
+    }
+
     /// What can be clicked in an app's windows (and its menu bar when asked), on screen and named.
     static func see(app named: String = "", menus: Bool = false, limit: Int = 600) -> (String, [Thing])? {
         guard permitted, let app = targetApp(named) else { return nil }
