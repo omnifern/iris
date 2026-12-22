@@ -55,6 +55,10 @@ final class Ears: @unchecked Sendable {
     private var conversationUntil = Date.distantPast
     /// The open window is the person's own (Talk to her, their "stop"), not one her answer opened.
     private var windowHis = false
+    /// The open window is one the person opened by hand (a press, her menu's Talk): what's taken in it is `pressed`.
+    private var windowPressed = false
+    /// The line an agent answers her name alone with: the window it opens is the person's, not hers.
+    static let wakeLine = "Yes?"
     private var mutedUntil = Date.distantPast
     /// What she is saying right now, lowercased: her own words heard back are not their.
     private var ownLine = ""
@@ -119,13 +123,14 @@ final class Ears: @unchecked Sendable {
     // One open microphone can't tell their voice from a call's or the TV's. With hands-free off (her menu) it stays
     // closed: a press (⌃⌥⇧Space, her menu's Talk) opens it for one ask, then it closes. On until they turn it off.
     static let handsFreeKey = "handsFree"
-    static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? true }
+    static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? false }
     /// How long a press keeps the microphone open with nothing said.
     static let pressS = 8.0
     private var pressing = false
     /// This press gave her an ask (finish); without one, its end says she heard nothing.
     private var pressTook = false
     private var pressN = 0                // each press numbered: an older press's timer never ends a newer one
+    private static let nothingHeard = "I didn't hear anything. Press ⌃⌥⇧Space to try again."
     /// The microphone may be open now: hands-free, or a press of theirs.
     private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }
 
@@ -150,21 +155,24 @@ final class Ears: @unchecked Sendable {
     }
 
     /// The press is over: their ask was taken, nothing was said, or they pressed again.
-    private func endPress(timedOut: Bool = false) {
+    private func endPress(saying: String? = nil) {
         guard pressing else { return }
         pressing = false
         conversationUntil = .distantPast
+        windowPressed = false
         closeMic()
         guard !pressTook else { return }                  // a taken ask ends her pose when it's delivered
         DispatchQueue.main.async {
             self.onDone?()
-            if timedOut { self.onCantHear?("I didn't hear anything. Press ⌃⌥⇧Space to try again.") }
+            if let saying { self.onCantHear?(saying) }
         }
     }
 
     /// The press's window, from now: what they say in it is for her, her name or not.
     private func openWindow() {
         conversationUntil = Date().addingTimeInterval(Ears.pressS)
+        windowHis = true
+        windowPressed = true
     }
 
     private func press() {
@@ -184,8 +192,7 @@ final class Ears: @unchecked Sendable {
             self.begin()
             guard self.running else {
                 let said = HowIris.cantHearSaid(self.problem) ?? "I can't hear you right now. Type to me with ⌃⌥Space."
-                self.endPress()
-                self.onCantHear?(said)
+                self.endPress(saying: said)
                 return
             }
             self.openWindow()                                            // from when it opened, not from the press
@@ -199,8 +206,7 @@ final class Ears: @unchecked Sendable {
         let mine = pressN
         DispatchQueue.main.asyncAfter(deadline: .now() + Ears.micAnswerS) { [weak self] in
             guard let self, self.pressing, self.pressN == mine, !self.running else { return }
-            self.endPress()
-            self.onCantHear?("I can't hear you: the microphone isn't answering. Type to me with ⌃⌥Space.")
+            self.endPress(saying: "I can't hear you: the microphone isn't answering. Type to me with ⌃⌥Space.")
         }
     }
 
@@ -422,6 +428,7 @@ final class Ears: @unchecked Sendable {
         // the engine is touched only once the mic answers (a hung device froze her main thread here); the old one is
         // stopped then whatever happened meanwhile, and begin() opens a new one only if her ears are still wanted
         whenMicAnswers { [weak self] in self?.begin() }
+        if pressing { endPressUnlessAnswered() }          // a press waiting on this restart is over if it never answers
     }
 
     private func retry() {
@@ -506,7 +513,7 @@ final class Ears: @unchecked Sendable {
 
     /// After a task ends: another at once only if they're still making sound.
     private func nextOrSleep() {
-        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(timedOut: true); return }
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(saying: Ears.nothingHeard); return }
         if heardSoundRecently || Date() < conversationUntil { newTask() } else { sleepEars() }
     }
 
@@ -639,6 +646,7 @@ final class Ears: @unchecked Sendable {
             mutedUntil = Date()
             conversationUntil = Date().addingTimeInterval(8)
             windowHis = true
+            windowPressed = false
             DispatchQueue.main.async { self.onBargeIn?() }
             newTask()
             return
@@ -689,7 +697,7 @@ final class Ears: @unchecked Sendable {
             return
         }
         // A task with no words: stop it once the room has been quiet a few seconds.
-        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(timedOut: true); return }
+        if pressing && !Ears.handsFree && Date() >= conversationUntil { endPress(saying: Ears.nothingHeard); return }
         guard task != nil, Date() >= conversationUntil else { return }
         gate.lock()
         let quietFor = Date().timeIntervalSince(lastVoiceAt)
@@ -714,6 +722,20 @@ final class Ears: @unchecked Sendable {
             let his = OwnVoice.withoutHerTail(text, answer: lastAnswer(now))
             if his != text { log("ears: her own last words heard ahead of their; taken off"); text = his }
         }
+        if wasAddressed && !followUp && !HerName.opens(text) && roomBusyNow() {
+            // a TV line of 24 words with her name in the middle was answered aloud. Over a talking room her name has to
+            // open what was heard (HerName.opens): this one is the room's, written to her log only.
+            log("ears: her name inside the room's talk, not opening it; not sent")
+            gate.lock()
+            sharpReq?.endAudio()
+            sharpReq = nil
+            gate.unlock()
+            sharpTask?.cancel()
+            sharpTask = nil
+            if now >= mutedUntil { deliver(Heard(text: text, at: now, addressed: false), text: text) }
+            else { DispatchQueue.main.async { self.onDone?() } }
+            return
+        }
         if wasAddressed {
             let busy = roomBusyNow()            // before what they just said counts as theirs
             // Only a line that carried her name is surely theirs. A line taken just because a follow-up was open
@@ -730,8 +752,9 @@ final class Ears: @unchecked Sendable {
             // her answer opened this window and the room's next line came in without her name: marked, so an agent
             // answers it only when it asks clearly
             if followUp && !windowHis && !pressing && HerName.toHer(text, followUp: false) == nil { heard.followUp = true }
-            if pressing { heard.pressed = true }
+            if pressing || (followUp && windowPressed) { heard.pressed = true }   // a window the person opened by hand
             if pressing { conversationUntil = .distantPast; pressTook = true }          // one ask a press
+            windowPressed = false
             // the stages only, never what the person said
             func ms(_ a: Date?, _ b: Date?) -> String { a.flatMap { a in b.map { "\(Int($0.timeIntervalSince(a) * 1000))ms" } } ?? "-" }
             log("ears: heard (first word \(ms(taskAt, firstWordAt)), wake \(ms(taskAt, wokeAt)), end-of-speech \(ms(lastPartialAt, now)))")
@@ -899,6 +922,7 @@ final class Ears: @unchecked Sendable {
         }
         conversationUntil = Date().addingTimeInterval(8)
         windowHis = true
+        windowPressed = true
         if task == nil { newTask() }
         onWake?()
     }
@@ -935,7 +959,12 @@ final class Ears: @unchecked Sendable {
             busyToldAt = Date()
             log("ears: the room's been talking (TV or people); after she answers, her name is needed")
         }
-        if listen && !busy { windowHis = false; conversationUntil = mutedUntil.addingTimeInterval(7) }
+        // a window her answer opens is hers, not theirs; after "Yes?" to their name alone it is theirs
+        if listen && !busy {
+            windowHis = line.trimmingCharacters(in: .whitespaces) == Ears.wakeLine
+            windowPressed = false
+            conversationUntil = mutedUntil.addingTimeInterval(7)
+        }
         ownLine = line.lowercased()
         lastText = ""
         addressed = false

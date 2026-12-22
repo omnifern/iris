@@ -143,8 +143,8 @@ macOS asks for three permissions, each optional; she does less without each one:
 | Microphone + Speech Recognition | hearing her name ("Iris, …") so an agent can answer you out loud | she can't hear you; her Ask box (⌃⌥Space) still works |
 | Accessibility | knowing where your typing goes | she knows less about what you're doing |
 
-Calls and the TV can talk to her too. Untick **Hands-Free** in her menu and her microphone stays closed: ⌃⌥⇧Space
-opens it for one ask, then it closes again.
+Calls and the TV can talk to her too, so her microphone stays closed until you press ⌃⌥⇧Space: it opens for one
+ask, then it closes again. Tick **Hands-Free** in her menu to have her always listen for her name.
 
 Settings (all optional):
 

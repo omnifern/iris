@@ -56,7 +56,8 @@ def test_echo_cancelling_is_a_menu_switch_that_restarts_her_ears():
 
 
 def test_hands_free_off_keeps_the_microphone_closed_until_a_press():
-    assert 'static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? true }' in EARS
+    # off until the person turns it on: one open microphone can't tell their voice from a call's or the TV's
+    assert 'static var handsFree: Bool { UserDefaults.standard.object(forKey: handsFreeKey) as? Bool ?? false }' in EARS
     assert "private var wanted: Bool { offUntil <= Date() && (Ears.handsFree || pressing) }" in EARS
     # the one place the engine opens refuses when it isn't wanted, whoever called it and however late the mic answered
     begin = EARS[EARS.index("private func begin()"):]
@@ -82,9 +83,10 @@ def test_a_press_that_heard_nothing_says_so_and_drops_the_listening_pose():
     end = EARS[EARS.index("private func endPress("):][:700]
     # an ask that was taken ends her pose when it is delivered; every other end drops it here
     assert end.index("guard !pressTook") < end.index("self.onDone?()")
-    assert 'if timedOut { self.onCantHear?("I didn\'t hear anything. Press ⌃⌥⇧Space to try again.") }' in end
+    assert "if let saying { self.onCantHear?(saying) }" in end
+    assert 'private static let nothingHeard = "I didn\'t hear anything. Press ⌃⌥⇧Space to try again."' in EARS
     # both places a press runs out of time say it; pressing again, or "not now", doesn't
-    assert EARS.count("endPress(timedOut: true)") == 2
+    assert EARS.count("endPress(saying: Ears.nothingHeard)") == 2
     assert EARS.count("pressTook = false") == 2      # as declared, and at each press
 
 
@@ -116,7 +118,11 @@ def test_a_line_taken_only_by_her_own_follow_up_window_is_marked():
     assert "windowHis = true" in listen[:listen.index("onWake?()")]
     stop = EARS[EARS.index("the person said stop while she talked"):]
     assert "windowHis = true" in stop[:stop.index("newTask()")]
-    assert "if listen && !busy { windowHis = false; conversationUntil = mutedUntil.addingTimeInterval(7) }" in EARS
+    # her answer's window is hers, except after "Yes?" to their name alone; a press's window is theirs
+    spoke = EARS[EARS.index("if listen && !busy {"):]
+    assert "windowHis = line.trimmingCharacters(in: .whitespaces) == Ears.wakeLine" in spoke[:300]
+    opened = EARS[EARS.index("private func openWindow()"):]
+    assert "windowHis = true" in opened[:opened.index("\n    }\n")]
     main = (Path(__file__).resolve().parents[1] / "app" / "Sources" / "Iris" / "main.swift").read_text(encoding="utf-8")
     assert 'if h.followUp == true { heard["follow_up"] = true }' in main
     api = (Path(__file__).resolve().parents[1] / "docs" / "API.md").read_text(encoding="utf-8")
@@ -143,7 +149,7 @@ def test_a_press_the_microphone_never_answers_is_over_and_says_so():
     bound = bound[:bound.index("\n    }\n") + 6]
     assert "let mine = pressN" in bound and "Ears.micAnswerS" in bound
     assert "guard let self, self.pressing, self.pressN == mine, !self.running else { return }" in bound
-    assert bound.index("self.endPress()") < bound.index("self.onCantHear?(")
+    assert 'self.endPress(saying: "I can\'t hear you: the microphone isn\'t answering.' in bound
     assert "private var pressN = 0" in EARS
 
 
@@ -153,8 +159,19 @@ def test_a_line_taken_in_a_press_is_marked_pressed_and_forwarded():
     assert "var pressed: Bool? = nil" in EARS
     taken = EARS[EARS.index("var heard = Heard(text: text"):]
     taken = taken[:taken.index("log(\"ears: heard")]
-    assert taken.index("if pressing { heard.pressed = true }") < taken.index("pressTook = true")
+    # a press, or a window the person opened by hand (her menu's Talk), is theirs
+    assert taken.index("if pressing || (followUp && windowPressed) { heard.pressed = true }") < taken.index("pressTook = true")
     root = Path(__file__).resolve().parents[1]
     main = (root / "app" / "Sources" / "Iris" / "main.swift").read_text(encoding="utf-8")
     assert 'if h.pressed == true { heard["pressed"] = true }' in main
     assert '"pressed": true' in (root / "docs" / "API.md").read_text(encoding="utf-8")
+
+
+def test_over_a_talking_room_her_name_has_to_open_what_was_heard():
+    """A TV line of 24 words with her name in the middle was taken as said to her and answered aloud. Over a talking
+    room a line her name doesn't open (HerName.opens) is the room's: logged, never handed to an agent."""
+    finish = EARS[EARS.index("if wasAddressed && !followUp && !HerName.opens(text) && roomBusyNow() {"):]
+    block = finish[:finish.index("\n        }\n")]
+    assert "not sent" in block and "return" in block
+    assert "deliver(Heard(text: text, at: now, addressed: false), text: text)" in block
+    assert EARS.index("!HerName.opens(text) && roomBusyNow()") < EARS.index("var heard = Heard(text: text, at: now, addressed: true")

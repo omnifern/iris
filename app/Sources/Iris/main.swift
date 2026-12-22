@@ -45,6 +45,14 @@ final class App: NSObject, NSApplicationDelegate {
         ears.start()
         body.onTalk = { [weak self] in self?.ears.listenNow() }
         ears.onCantHear = { [weak self] said in self?.body.bubble?.say(said, for: 6) }
+        // once, in her bubble and silent: how the person talks to her, with her microphone closed until they press
+        if !Ears.handsFree, !UserDefaults.standard.bool(forKey: "pressToTalkTold") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let bubble = self?.body.bubble else { return }
+                bubble.say("My microphone stays off until you press ⌃⌥⇧Space to talk to me.", for: 12)
+                UserDefaults.standard.set(true, forKey: "pressToTalkTold")
+            }
+        }
         // a click on her peeks at their day card; a double-click (a bow) leaves none up; their pointer resting on
         // her, one line of it in her bubble
         body.onPetted = { [weak self] in
