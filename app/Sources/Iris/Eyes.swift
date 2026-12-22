@@ -42,7 +42,7 @@ final class Eyes: @unchecked Sendable {
     static let windowsEveryS: Double = 3
     private var lastChange = Date.distantPast
     private var lastError: String?
-    // (owner: = off for an hour): no screen read and nothing of their
+    // no screen read and nothing of their
     // screens handed to Friday until then
     private var offUntil = Date.distantPast
     // their focused window as Friday last asked (now()), to tell the screen the person works on from the other one

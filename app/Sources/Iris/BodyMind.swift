@@ -72,7 +72,7 @@ extension Body {
         // (sleepy before the ten minutes are up, she goes home to doze off there)
         let home = corner == nil && (nothing || dozy) ? favouriteSpot() : nil
         let goingHome = home.map { abs($0 - x) > 40 || standingOn != nil } ?? false
-        // (owner: why aren't her animations used?): falling asleep has a stage the person can see. Standing,
+        // falling asleep has a stage the person can see. Standing,
         // she dozes on her feet first ("doze": head drooping, snapping up, drooping) and falls asleep when
         // it ends, unless the person touched the Mac meanwhile; seated, she falls asleep where she sits. Both only
         // when everything above says dozy (it was also a draw against her sleepiness: no dice, rule).

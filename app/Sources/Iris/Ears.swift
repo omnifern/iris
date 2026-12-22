@@ -61,7 +61,7 @@ final class Ears: @unchecked Sendable {
     /// What she said in the last minute (her own line heard back as their follow-up; OwnVoice.isEcho).
     private var recentLines: [(at: Date, end: Date, line: String)] = []
     private var silenceTimer: Timer?
-    // (owner: = off for an hour): the mic engine stops, then starts again on its own
+    // the mic engine stops, then starts again on its own
     private(set) var offUntil = Date.distantPast
     private var offTimer: Timer?
     // each recognition task is numbered. Starting a new one cancels the old, and the
@@ -277,7 +277,7 @@ final class Ears: @unchecked Sendable {
         guard wanted, !running else { return }
         guard let rec = recognizer, rec.isAvailable else { problem = "recognizer_unavailable"; retry(); return }
         let input = engine.inputNode
-        // 02:5x: after a power cut the Mac came back with no microphone and she crashed at launch every 10 s:
+        // after a power cut the Mac came back with no microphone and she crashed at launch every 10 s:
         // installTap on a format with no channels, or one whose rate isn't the hardware's, raises an Objective-C
         // exception Swift can't catch. No such tap: "no_microphone", and she retries, alive, without ears.
         // (after a reboot): a new USB microphone ran at 96 kHz, 1 channel, and she said

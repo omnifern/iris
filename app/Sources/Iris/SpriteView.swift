@@ -257,7 +257,7 @@ final class SpriteView: SKView {
         }
         finishBy = nil
         if f.sleeping { return "@sleep" }
-        // (owner: the Iris panel's moves): her rig draws its actions only standing or
+        // her rig draws its actions only standing or
         // sitting (apply below), so a nod or a dance asked while she typed along or waved was taken,
         // reported done ("Dancing" in the ledger) and never shown. An action of her rig leaves those poses
         // while it plays.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// "How Iris is", the top of her menu (owner: her menu and status): her real state,
+/// "How Iris is", the top of her menu: her real state,
 /// read when the menu opens, never a green "all good" without reading it. Her ears and eyes are hers to read; her
 /// voice and her quiet hour are Core's, from its last status (core/iris_status, every 30 s); Friday is reachable
 /// when Core's last signed request to her is recent (Link). Whatever wasn't read says so. Pure: tested with a driver

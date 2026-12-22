@@ -146,3 +146,38 @@ def test_her_comments_are_about_whoever_is_at_the_mac_too():
     assert person_in_comments('let w = hisIdle   // his pointer resting on her') == \
         'let w = hisIdle   // their pointer resting on her'
     assert person_in_comments('gazeMode = "him"') == 'gazeMode = "him"'           # code is not a comment
+
+
+def test_a_round_tag_goes():
+    assert scrub_comments("    /// r79: the open window is one the person opened by hand") == \
+        "    /// the open window is one the person opened by hand"
+    assert scrub_comments("            // r75 (the PC's Iris; the same here): her answer opened this window") == \
+        "            // (the PC's Iris; the same here): her answer opened this window"
+    assert scrub_comments("if p { heard.pressed = true }     // r79: the person opened it by hand") == \
+        "if p { heard.pressed = true }     // the person opened it by hand"
+    line = '    let r10 = rect.insetBy(dx: 10, dy: 10)   // r and r10 are the radius'
+    assert scrub_comments(line) == line                                         # no colon or paren: not a tag
+    assert scrub_comments('let tag = "r75: kept"') == 'let tag = "r75: kept"'   # code is not a comment
+
+
+def test_a_sentence_inside_an_interpolation_is_about_whoever_is_at_the_mac_too():
+    from sync_from_friday import person_in_strings
+    assert person_in_strings('log("ears: \\(on ? "on: listening" : "off: closed until he presses to talk")")') == \
+        'log("ears: \\(on ? "on: listening" : "off: closed until the person presses to talk")")'
+
+
+def test_a_paren_that_is_the_first_users_ask_goes_whole():
+    assert scrub_comments('/// "How Iris is", the top of her menu (owner: her menu and status): her real state,') == \
+        '/// "How Iris is", the top of her menu: her real state,'
+    assert scrub_comments("        // (owner: why aren't her animations used?): falling asleep has a stage the person can see.") == \
+        "        // falling asleep has a stage the person can see."
+    assert scrub_comments("    // (owner: = off for an hour): the mic engine stops, then starts again on its own") == \
+        "    // the mic engine stops, then starts again on its own"
+    assert scrub_comments("/// Her drawn clips whose cause is her own body (owner: why aren't her animations used?).") == \
+        "/// Her drawn clips whose cause is her own body."
+    assert scrub_comments('                    // 10-24 (owner: "just stands still"; sim 28 lively browsing: standing 596 of 600 s): near him') == \
+        "                    // (sim 28 lively browsing: standing 596 of 600 s): near him"              # the rest stays
+    assert scrub_comments('/// "How Iris is", the top of her menu (11-11, owner: her menu and status "well done in all ways"): her') == \
+        '/// "How Iris is", the top of her menu: her'                                  # a date before it too
+    line = "        let t = NSTrackingArea(rect: bounds, options: [.activeAlways], owner: self)"
+    assert scrub_comments(line) == line                                         # code is not a comment

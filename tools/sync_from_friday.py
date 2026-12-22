@@ -82,12 +82,14 @@ _DATE = (r"(?<![\w:.-])" + _MD + r"(?:(?:\.\.|\s+to\s+)" + _MD + r")?(?:\s+\d{1,
 _TIME_TAG = r"^\d{1,2}:\d[\dx](?::\d{2})?:\s+"                                    # "02:5x: ..." a diary time
 _OWNER = r"\bowner:?\s*(?:\"[^\"]*\"|(?=[,;)]|$))"                             # owner "mostly staring" / owner:
 _PROD = r"\bprod(?:uction)?\b(?:\s+\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)?,?\s*"         # "(prod, after a reboot)", "prod 18:40"
+_ROUND = r"\br\d{2,3}\b(?::\s*|\s+(?=\())"                                       # "r79: ...", "r75 (the PC's Iris): ..." a round tag
 
 
 def _undated(s: str) -> str:
     """s without its diary dates and the first user's quotes, its punctuation tidied."""
     s = re.sub(_OWNER, "", s)
     s = re.sub(_PROD, "", s)
+    s = re.sub(_ROUND, "", s)
     s = re.sub(_TIME_TAG, "", s)
     s = re.sub(r"\bowner\s+(?=" + _DATE + ")", "", s)
     s = re.sub(_DATE + r"(?:\s+[a-z][\w-]*)?\s*:\s+", "", s)                 # "10-26 sim: ..."
@@ -104,6 +106,13 @@ def _undated(s: str) -> str:
 
 def _paren(m: re.Match) -> str:
     inner = m.group(1)
+    lead = re.sub(r"^\s*" + _DATE + r"\s*[,;]?\s*", "", inner)                # "(11-11, owner: …)" too
+    if re.match(r"owner:", lead):                     # "(owner: her menu and status)": their ask, up to its ";"
+        inner = re.sub(r"^owner:[^;]*(?:;\s*|$)", "", lead)
+        if not re.search(r"[A-Za-z]{3}", inner):
+            return ""
+        if not re.search(r"\bowner\b|\bprod\b|" + _DATE, inner):
+            return f"({inner})"
     if not re.search(r"\bowner\b|\bprod\b|" + _DATE, inner):
         return m.group(0)
     kept = _undated(re.sub(r'["“][^"”]*["”]', "", inner)).strip(" ,;:")      # a quote dated so is the first user's
@@ -111,7 +120,7 @@ def _paren(m: re.Match) -> str:
 
 
 def _scrub_note(body: str) -> str:
-    if not re.search(r"\bowner\b|\bprod\b|" + _DATE, body) and not re.match(_TIME_TAG, body):
+    if not re.search(r"\bowner\b|\bprod\b|" + _ROUND + "|" + _DATE, body) and not re.match(_TIME_TAG, body):
         return body
     new = re.sub(r"\s*\(([^()]*)\)", lambda m: (" " if m.group(0)[0].isspace() else "") + _paren(m)
                  if _paren(m) else "", body)                                   # "(10-26, owner: ...)"
@@ -183,8 +192,9 @@ def neutral_person(text: str) -> str:
     return text
 
 
-# A Swift string literal on one line (escapes and \( ... ) interpolations without quotes inside them).
-_STRING = re.compile(r'"(?:[^"\\\n]|\\\([^"()]*(?:\([^"()]*\)[^"()]*)*\)|\\.)*"')
+# A Swift string literal on one line: escapes, and \( ... ) interpolations holding parentheses or string literals of
+# their own (\(on ? "on: …" : "off: …"), so a sentence inside one is read as part of hers.
+_STRING = re.compile(r'"(?:[^"\\\n]|\\\((?:[^"()\n]|"(?:[^"\\\n]|\\.)*"|\([^"()\n]*\))*\)|\\.)*"')
 
 
 # Inside her own sentences (what she logs as her reason, and the events agents read) "the person" reads badly twice in
