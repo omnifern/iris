@@ -21,6 +21,41 @@ final class ApprovalCard: NSObject {
     static let WAIT_S: TimeInterval = 20
     /// their click, as it's made (choice, what the card asked): Iris answers their Allow (Body.approvalAnswered).
     var onDecided: ((String, String) -> Void)?
+    /// `Iris --approval-check` (main.swift): the card is kept and decided as on their screen, but no panel is
+    /// made, so Core's contract is proved without anything shown to them.
+    var headless = false
+
+    /// the routes Core's core/iris_approvals uses, answered here for her app (App.route) and the check alike.
+    nonisolated static let routes: Set<String> = ["/iris/ask", "/iris/ask_done", "/iris/decisions", "/iris/decisions_ack"]
+
+    /// One of `routes`, answered on her main thread; `near` is her frame (the card goes beside it).
+    func answer(_ path: String, _ body: [String: Any], near: CGRect) -> (Int, [String: Any]) {
+        switch path {
+        case "/iris/ask":
+            // a Friday approval with Allow / Deny beside her (core/approvals._at_the_mac); the click
+            // waits in /iris/decisions for Core, which decides it exactly once (core/approval_decide)
+            let id = body["id"] as? String ?? ""
+            let text = body["text"] as? String ?? ""
+            guard !id.isEmpty, !text.isEmpty else { return (400, ["ok": false, "reason": "no_id_or_text"]) }
+            let title = body["title"] as? String ?? "Approval needed"
+            let until = (body["until"] as? Double).map { Date(timeIntervalSince1970: $0) }
+            show(id: id, title: String(title.prefix(60)), text: String(text.prefix(420)), until: until, near: near)
+            return (200, ["ok": true])
+        case "/iris/ask_done":
+            let id = body["id"] as? String ?? ""
+            close(id: id.isEmpty ? nil : id)
+            return (200, ["ok": true])
+        case "/iris/decisions":
+            return (200, ["ok": true, "decisions": pendingDecisions(), "showing": showing])
+        case "/iris/decisions_ack":
+            // Core confirms the clicks it decided; only those leave her list (review)
+            let ids = (body["ids"] as? [Any] ?? []).compactMap { $0 as? String }
+            ack(ids)
+            return (200, ["ok": true])
+        default:
+            return (404, ["ok": false, "reason": "no_such_path"])
+        }
+    }
 
     /// His clicks Core hasn't confirmed yet. Read, not taken (review emptied on read while Core waited 3 s
     /// for her busy main thread, a click was lost without a word); Core confirms each it decided (ack). One older
@@ -39,6 +74,16 @@ final class ApprovalCard: NSObject {
         close()
         showing = id
         showingText = text
+        if headless {
+            // the check's card: its buttons (what decide reads) and its timer, no panel
+            buttons = [NSButton(title: "Deny", target: nil, action: nil), NSButton(title: "Allow", target: nil, action: nil)]
+            let left = until.map { $0.timeIntervalSinceNow } ?? 600
+            closeTimer = Timer.scheduledTimer(withTimeInterval: max(5, min(3600, left)), repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.close() }
+            }
+            log("approval card: shown \(id.prefix(8)) (headless)")
+            return
+        }
         let width: CGFloat = 320
         let body = NSTextField(wrappingLabelWithString: text)
         body.font = .preferredFont(forTextStyle: .body)
@@ -130,6 +175,14 @@ final class ApprovalCard: NSObject {
 
     @objc private func allowed() { decide("approve") }
     @objc private func denied() { decide("reject") }
+
+    /// `Iris --approval-check` presses a button as their click would ("approve" or "reject"); nothing else calls it.
+    /// True when it was taken as a click (a card up, its buttons on), as decide takes their.
+    func press(_ choice: String) -> Bool {
+        let before = decisions.count
+        decide(choice)
+        return decisions.count > before
+    }
 
     private func decide(_ choice: String) {
         guard !showing.isEmpty, buttons.allSatisfy({ $0.isEnabled }) else { return }

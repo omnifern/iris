@@ -340,29 +340,11 @@ final class App: NSObject, NSApplicationDelegate {
                           "hours": self.body.workHours(day: day)]) }
         case "/iris/events":
             main { (200, ["ok": true, "events": self.body.takeEvents()]) }
-        case "/iris/ask":
-            // an approval your agent asks for, with Allow / Deny beside her; the click waits in
-            // /iris/decisions for the agent, which acts on it once (agents/iris_mcp.py iris_ask)
-            let id = body["id"] as? String ?? ""
-            let text = body["text"] as? String ?? ""
-            guard !id.isEmpty, !text.isEmpty else { return reply(400, ["ok": false, "reason": "no_id_or_text"]) }
-            let title = body["title"] as? String ?? "Approval needed"
-            let until = (body["until"] as? Double).map { Date(timeIntervalSince1970: $0) }
-            main {
-                ApprovalCard.shared.show(id: id, title: String(title.prefix(60)), text: String(text.prefix(420)),
-                                         until: until, near: self.body.frameOnScreen)
-                return (200, ["ok": true])
-            }
-        case "/iris/ask_done":
-            let id = body["id"] as? String ?? ""
-            main { ApprovalCard.shared.close(id: id.isEmpty ? nil : id); return (200, ["ok": true]) }
-        case "/iris/decisions":
-            main { (200, ["ok": true, "decisions": ApprovalCard.shared.pendingDecisions(),
-                          "showing": ApprovalCard.shared.showing]) }
-        case "/iris/decisions_ack":
-            // Core confirms the clicks it decided; only those leave her list (review)
-            let ids = (body["ids"] as? [Any] ?? []).compactMap { $0 as? String }
-            main { ApprovalCard.shared.ack(ids); return (200, ["ok": true]) }
+        case let p where ApprovalCard.routes.contains(p):
+            // an approval your agent asks for, with Allow / Deny beside her, answered by the card itself
+            // (ApprovalCard; agents/iris_mcp.py iris_ask waits for the click in /iris/decisions)
+            let b = Handoff(body)
+            main { ApprovalCard.shared.answer(p, b.value, near: self.body.frameOnScreen) }
         case "/iris/day":
             // their day at a glance beside her (core/iris_day_card), rows Core read, unreadable ones "off"
             // Core's JSON rows, parsed here and used once on main — handed over, never touched here again
@@ -450,6 +432,44 @@ final class App: NSObject, NSApplicationDelegate {
 if CommandLine.arguments.count >= 3 && CommandLine.arguments[1] == "--simulate" {
     MainActor.assumeIsolated { Sim.run(CommandLine.arguments) }
     exit(0)
+}
+
+/// `Iris --approval-check PORT DIR`: her approval routes (ApprovalCard.routes), signed with DIR/link.key, on a
+/// scratch port, with a card that is never shown; "approve" / "reject" on stdin press its buttons as their click would
+/// (stdout says "pressed" or "not pressed" for each).
+/// Core's side (core/iris_approvals) is proved against her real routes without her window, their screen or her port.
+/// Nothing else of her starts.
+if CommandLine.arguments.count >= 4 && CommandLine.arguments[1] == "--approval-check" {
+    guard let port = UInt16(CommandLine.arguments[2]), port != Link.port else {
+        log("approval check: a scratch port, never hers (\(Link.port))"); exit(2)
+    }
+    Store.dir = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
+    _ = NSApplication.shared
+    NSApp.setActivationPolicy(.prohibited)                  // no Dock icon, no menu, no window
+    MainActor.assumeIsolated { ApprovalCard.shared.headless = true }
+    let check = Link(port: port) { path, _, body, reply in
+        guard ApprovalCard.routes.contains(path) else { return reply(404, ["ok": false, "reason": "no_such_path"]) }
+        let b = Handoff(body)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { let (s, o) = ApprovalCard.shared.answer(path, b.value, near: .zero); reply(s, o) }
+        }
+    }
+    do { try check.start() } catch { log("approval check: \(error)"); exit(1) }
+    Thread.detachNewThread {
+        while let line = readLine() {
+            let word = line.trimmingCharacters(in: .whitespaces)
+            if word == "quit" { exit(0) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let taken = ApprovalCard.shared.press(word)
+                    print(taken ? "pressed \(word)" : "not pressed \(word)"); fflush(stdout)
+                }
+            }
+        }
+        exit(0)
+    }
+    print("ready \(port)"); fflush(stdout)
+    RunLoop.main.run()
 }
 
 let app = NSApplication.shared

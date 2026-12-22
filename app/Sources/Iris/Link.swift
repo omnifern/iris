@@ -20,8 +20,11 @@ final class Link: @unchecked Sendable {
     private let handler: Handler
     private let q = DispatchQueue(label: "iris.link")
     private var seen: [String: Date] = [:]
+    /// Link.port, or a scratch port for `Iris --approval-check` (main.swift), which never takes hers.
+    let port: UInt16
 
-    init(handler: @escaping Handler) {
+    init(port: UInt16 = Link.port, handler: @escaping Handler) {
+        self.port = port
         self.handler = handler
         key = SymmetricKey(data: Link.loadKey())
     }
@@ -40,14 +43,14 @@ final class Link: @unchecked Sendable {
 
     func start() throws {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Link.port)!)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!)
         params.allowLocalEndpointReuse = true
         let l = try NWListener(using: params)
         l.newConnectionHandler = { [weak self] c in self?.accept(c) }
         l.stateUpdateHandler = { st in log("link: \(st)") }
         l.start(queue: q)
         listener = l
-        Store.save(["port": Int(Link.port)], "link.json")
+        Store.save(["port": Int(port)], "link.json")
     }
 
     private func accept(_ c: NWConnection) {
