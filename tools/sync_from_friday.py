@@ -77,7 +77,7 @@ def _edit_any(paths: list, *edits) -> None:
 # A diary date in a comment: "10-26", "9-30" (month-day), alone or as a span ("10-13..10-17", "10-10 to 10-19"),
 # never a range of units ("10-15 s", "1-2 min", "8-10%").
 _MD = r"(?:[1-9]|1[0-2])-[0-3]\d(?![\w%-])"
-_DATE = (r"(?<![\w:.-])" + _MD + r"(?:(?:\.\.|\s+to\s+)" + _MD + r")?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?"
+_DATE = (r"(?<![\w:.-])" + _MD + r"(?:(?:\.\.|\s+to\s+)" + _MD + r")?(?:\s+\d{1,2}:\d[\dx](?::\d{2})?)?"
          r"(?!\s*(?:s|ms|min|minutes?|seconds?|px|pt|h|hours?)\b)")
 _TIME_TAG = r"^\d{1,2}:\d[\dx](?::\d{2})?:\s+"                                    # "02:5x: ..." a diary time
 _OWNER = r"\bowner:?\s*(?:\"[^\"]*\"|(?=[,;)]|$))"                             # owner "mostly staring" / owner:

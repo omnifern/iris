@@ -139,6 +139,12 @@ def test_a_leading_time_tag_goes():
     assert scrub_comments("    let t = 3   // waits 02:30 at most") == "    let t = 3   // waits 02:30 at most"
 
 
+def test_a_date_with_a_rough_time_goes_whole():
+    assert scrub_comments("        // 11-12 02:5x: after a power cut she crashed at launch") == \
+        "        // after a power cut she crashed at launch"
+    assert scrub_comments("    /// seen once (11-12 02:5x: the tap failed)") == "    /// seen once (the tap failed)"
+
+
 def test_her_comments_are_about_whoever_is_at_the_mac_too():
     from sync_from_friday import person_in_comments
     assert person_in_comments('    /// whether he switched her into shares (Menu)') == \
