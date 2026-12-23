@@ -10,8 +10,10 @@ enum Config {
     private static let d = UserDefaults(suiteName: "app.iris.companion") ?? .standard
 
     /// Lowercased words that wake her when said first or after a greeting ("Iris, …", "Hey Iris").
+    /// `defaults write … wakeWords nova` (no -array) stores one string: that is one name, not none.
     static var wakeWords: [String] {
-        let w = (d.stringArray(forKey: "wakeWords") ?? ["iris"]).map { $0.lowercased() }.filter { !$0.isEmpty }
+        let set = d.stringArray(forKey: "wakeWords") ?? d.string(forKey: "wakeWords").map { [$0] } ?? []
+        let w = set.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
         return w.isEmpty ? ["iris"] : w
     }
 
