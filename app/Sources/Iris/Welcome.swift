@@ -20,7 +20,8 @@ enum Welcome {
         speak for it and react to its work. Each permission is optional:
 
         • Screen Recording: so I can react to what's on your screens.
-        • Microphone and Speech Recognition: so you can say "Iris, …" and your agent can answer out loud.
+        • Microphone and Speech Recognition: so you can press ⌃⌥⇧Space, say what you want, and have your agent answer \
+        out loud. My microphone stays closed until you press; Hands-Free in my menu also listens for "Iris, …".
         • Accessibility: so I know where your typing goes.
 
         Agents never get to click or type through me.

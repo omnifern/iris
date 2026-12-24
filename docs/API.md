@@ -28,7 +28,7 @@ python3 agents/iris_cli.py notice "tests failed"         # a glance and a small 
 python3 agents/iris_cli.py react giggle                  # one of her animations
 python3 agents/iris_cli.py animations                    # lists them (exit 1 if she lists none, with why)
 python3 agents/iris_cli.py come other_screen             # cursor (default) or other_screen
-python3 agents/iris_cli.py listen 10                     # prints what's said to her by name next, up to 25 s (exit 1 if nothing)
+python3 agents/iris_cli.py listen 10                     # prints what's said to her next (a press, or her name), up to 25 s (exit 1 if nothing)
 python3 agents/iris_cli.py listen 10 --json              # {"heard": "…" or null, "typed": true|false|null, "said": …}
 python3 agents/iris_cli.py screen                        # front app, window title, the text on each display
 python3 agents/iris_cli.py screen --json                 # {"seen", "front_app", "window", "displays": [{"id", "text"}]}
@@ -133,7 +133,7 @@ why: never as fine.
 
 | Request | Body | What it gives |
 |---|---|---|
-| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her by name, or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud. `"follow_up": true` when it was taken only because her own answer had left her listening, with no name in it: often the TV's next line, so answer it only when it clearly asks something. `"pressed": true` when it was taken in a press of ⌃⌥⇧Space, the one sure sign it is the person: safe to answer aloud |
+| `POST /ears/next` | `{"timeout": ≤25}` | The next thing said to her (in a press of ⌃⌥⇧Space, or by name with Hands-Free on), or typed into her Ask box: `{"heard": {"text", "typed", "at"}}`, or `{"heard": null}`. `"room_busy": true` when it was said over a room that had been talking (a TV, a call): half-heard, it is kinder to answer in her bubble than out loud. `"follow_up": true` when it was taken only because her own answer had left her listening, with no name in it: often the TV's next line, so answer it only when it clearly asks something. `"pressed": true` when it was taken in a press of ⌃⌥⇧Space, the one sure sign it is the person: safe to answer aloud |
 | `POST /ears/words` | `{"words": [str]}` | Names her recognizers should expect (up to 80) |
 | `GET /eyes/now` | none | The front app and window, and the text she read off each display. Off while you've paused her eyes |
 | `GET /eyes/page` | none | The page in the browser window nearest the front (Safari, Chrome, Arc, Edge, Brave, Chromium, Vivaldi, Opera): `{"ok": true, "page": {"app", "url", "title"}}`, or `"page": null` when no browser window shows an http(s) page. A browser on screen that gives no page yet is read again, twice, within about 3 s. 409 `paused` while her eyes are paused, 409 `needs_accessibility` without that permission |

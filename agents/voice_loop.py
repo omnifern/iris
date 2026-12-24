@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Talk to any agent out loud through Iris.
 
-Say "Iris, …" (or type into her Ask box, ⌃⌥Space). What you said goes to an agent command as its last argument;
-its reply comes back in her voice. Ctrl-C stops it.
+Press ⌃⌥⇧Space and talk (or say "Iris, …" with Hands-Free on in her menu, or type into her Ask box, ⌃⌥Space).
+What you said goes to an agent command as its last argument; its reply comes back in her voice. Ctrl-C stops it.
 
     python3 voice_loop.py -- claude -p             # Claude Code, one-shot
     python3 voice_loop.py -- codex exec            # Codex
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     agent = a.agent[1:] if a.agent[:1] == ["--"] else a.agent      # only the separator; the agent's own -- stay
     if not agent:
         ap.error("give the agent command after --, e.g.: -- claude -p")
-    print(f"Listening for \"Iris, …\" → {' '.join(agent)}  (Ctrl-C to stop)", file=sys.stderr)
+    print(f"Listening (press ⌃⌥⇧Space to talk) → {' '.join(agent)}  (Ctrl-C to stop)", file=sys.stderr)
     away = False
     try:
         while True:
