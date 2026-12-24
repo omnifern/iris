@@ -268,9 +268,11 @@ def sync(src: Path, dst: Path) -> None:
           (r"(NSScreenCaptureUsageDescription</key><string>)[^<]*", r"\1Iris looks at your screens to react to what you're doing (and, if you allow it, to tell your agent).", True))
     _edit(s_dst / "HerName.swift",
           (r"static let wakeWords = \[[^\]]*\]", "static var wakeWords: [String] { Config.wakeWords }", True),
-          # "Siri" heard as her name stays upstream's: someone else's "Hey Siri" is usually for Siri.
+          ("tests/test_iris_her_name_1019.py", "tests/test_her_name.py"),          # this repo's test of it
+          # "Siri" heard as her name stays upstream's: someone else's "Hey Siri" is usually for Siri. Each other
+          # mishearing is its own wake word's ("I'll go …" is "Iris, go …" only when she answers to iris).
           ("for pat in [misheardName, misheardFriday, misheardIris] {",
-           'for pat in [misheardName] + (wakeWords.contains("friday") ? [misheardFriday] : []) {'))
+           'for pat in (wakeWords.contains("iris") ? [misheardName] : []) + (wakeWords.contains("friday") ? [misheardFriday] : []) {'))
     _edit(s_dst / "Ears.swift",
           (r"static let words = \[.*?\]\n",
            'static var words: [String] {\n        let names = HerName.wakeWords.map { $0.prefix(1).uppercased() + $0.dropFirst() }\n'

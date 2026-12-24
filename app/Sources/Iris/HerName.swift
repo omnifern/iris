@@ -10,7 +10,7 @@ import Foundation
 /// word and was answered. Now her name is looked for again in the finished words, and the text is
 /// cut there; when it is in neither recognizer's finished words, it was not said to her.
 ///
-/// Apart from Ears (AVFoundation, Speech) so it compiles on its own: tests/test_iris_her_name_1019.py.
+/// Apart from Ears (AVFoundation, Speech) so it compiles on its own: tests/test_her_name.py.
 enum HerName {
     static var wakeWords: [String] { Config.wakeWords }
     /// "Hey \(Config.agentName)" misheard by the on-device recognizer.
@@ -42,7 +42,7 @@ enum HerName {
 
     /// Her name as a recognizer is known to mishear it, at the start of `low` (their words, lowercased): where; nil: none.
     static func misheard(_ low: String) -> Range<String.Index>? {
-        for pat in [misheardName] + (wakeWords.contains("friday") ? [misheardFriday] : []) {
+        for pat in (wakeWords.contains("iris") ? [misheardName] : []) + (wakeWords.contains("friday") ? [misheardFriday] : []) {
             if let r = low.range(of: pat, options: .regularExpression) { return r }
         }
         return nil
