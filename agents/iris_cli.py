@@ -8,7 +8,8 @@
     iris notice "tests failed"         a glance and a small "!", no words
     iris react giggle                  one of her animations (`iris animations` lists them)
     iris come [cursor|other_screen]    she comes over
-    iris listen [seconds] [--json]     prints what's said to her by name next (up to 25 s), or exits 1 on silence
+    iris listen [seconds] [--json]     prints what's said to her next (a press of ⌃⌥⇧Space, or her name with
+                                       Hands-Free on; up to 25 s), or exits 1 on silence
                                        (--json prints {"heard": the words or null, "typed": true|false|null, ...})
     iris busy [--json]                 exit 0 if you're on a call (Zoom, Meet, Discord with the mic in use, …), else 1
     iris wait-free [600]               waits until you're off a call (up to 600 s): `iris wait-free && iris say done`

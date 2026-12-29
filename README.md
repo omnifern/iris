@@ -42,7 +42,7 @@ Agents connect in several ways:
 | `iris_react` | Plays one of her animations (`think`, `nod`, `giggle`, `hopscotch` … 194 in all) |
 | `iris_animations` | Lists her animations |
 | `iris_notice` | Glances up at something that just happened, with a small "!" and no words |
-| `iris_listen` | Waits for what you say to her by name ("Iris, …") or type in her Ask box, so an agent can hold a spoken conversation through her |
+| `iris_listen` | Waits for what you say to her (in a press of ⌃⌥⇧Space, or "Iris, …" with Hands-Free on) or type in her Ask box, so an agent can hold a spoken conversation through her |
 | `iris_busy` | Whether you're on a call (a meeting window, or Discord, Slack, Zoom and the like with the mic in use), so an agent uses her bubble instead of speaking over it |
 | `iris_ask` | Shows a card beside her with what your agent wants to do, Allow and Deny, and returns your click (no answer means nothing was allowed) |
 | `iris_come` | Comes to your pointer, or to your other screen |
@@ -140,7 +140,7 @@ macOS asks for three permissions, each optional; she does less without each one:
 | Permission | What she uses it for | Without it |
 |---|---|---|
 | Screen Recording | reacting to what's on your screens; `iris_screen` if you allow agents | she can't see your screens |
-| Microphone + Speech Recognition | hearing her name ("Iris, …") so an agent can answer you out loud | she can't hear you; her Ask box (⌃⌥Space) still works |
+| Microphone + Speech Recognition | hearing you when you press ⌃⌥⇧Space (or her name, "Iris, …", with Hands-Free on) so an agent can answer you out loud | she can't hear you; her Ask box (⌃⌥Space) still works |
 | Accessibility | knowing where your typing goes | she knows less about what you're doing |
 
 Calls and the TV can talk to her too, so her microphone stays closed until you press ⌃⌥⇧Space: it opens for one

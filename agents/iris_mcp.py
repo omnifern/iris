@@ -168,7 +168,8 @@ def t_come(args: dict) -> str:
 
 
 def t_listen(args: dict) -> str:
-    """What the person next says to her by name ("Iris, …") or types into her "Ask" box, waiting up to 25 s."""
+    """What the person next says to her (in a press of ⌃⌥⇧Space, or "Iris, …" with Hands-Free on) or types into her
+    "Ask" box, waiting up to 25 s."""
     wait = min(25.0, max(1.0, _seconds(args, 20)))
     r = call("/ears/next", {"timeout": wait}, timeout=wait + 10)
     h = r.get("heard")
@@ -268,9 +269,9 @@ TOOLS = {
     "iris_notice": (t_notice, "Have Iris glance up at something that just happened (a task finished, a test failed, "
                               "an approval is waiting): a look and a small '!', no words.",
                     {"what": {"type": "string", "description": "A few words on what happened."}}, ["what"]),
-    "iris_listen": (t_listen, "Wait for what the person says to Iris by name (\"Iris, …\") or types into her Ask box, "
-                              "up to 25 seconds; answer with iris_say to hold a spoken conversation through her. Only "
-                              "speech addressed to her is ever returned.",
+    "iris_listen": (t_listen, "Wait for what the person says to Iris (in a press of ⌃⌥⇧Space, or by name with "
+                              "Hands-Free on) or types into her Ask box, up to 25 seconds; answer with iris_say to hold "
+                              "a spoken conversation through her. Only speech addressed to her is ever returned.",
                     {"seconds": {"type": "number", "description": "How long to wait, 1-25 (default 20)."}}, []),
     "iris_ask": (t_ask, "Ask the person at the Mac to approve one action, on a card beside Iris with Allow and Deny. "
                         "Waits for the click (up to `seconds`, default 120) and returns Allowed, Denied, or no answer, "
