@@ -37,11 +37,18 @@ class IrisUnreachable(Exception):
 
 
 def _key() -> bytes:
+    """The 32 bytes the key file spells as 64 hex characters: Iris verifies with the bytes, not with their spelling."""
     try:
-        return KEY_FILE.read_bytes().strip()
+        key = bytes.fromhex(KEY_FILE.read_text(encoding="ascii").strip())
     except OSError as e:
         raise IrisUnreachable(f"Iris's link key isn't readable at {KEY_FILE} ({e.strerror}); is Iris installed and "
                               "has she run once?") from None
+    except ValueError:
+        key = b""
+    if len(key) != 32:
+        raise IrisUnreachable(f"{KEY_FILE} isn't a link key (64 hex characters); quit Iris, delete it and open her "
+                              "again: she writes a new one")
+    return key
 
 
 def call(path: str, payload: dict | None = None, method: str = "POST", timeout: float = 10) -> dict:

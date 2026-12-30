@@ -145,7 +145,7 @@ def test_usage(iris, argv):
 
 def test_iris_not_running_is_exit_2(tmp_path, monkeypatch, capsys):
     key = tmp_path / "link.key"
-    key.write_bytes(b"k" * 32)
+    key.write_text("ab" * 32)
     monkeypatch.setattr(iris_mcp, "URL", f"http://127.0.0.1:{_closed_port()}")
     monkeypatch.setattr(iris_mcp, "KEY_FILE", key)
     monkeypatch.setattr(sys, "argv", ["iris", "notice", "done"])
@@ -264,7 +264,7 @@ def test_json_goes_to_stdout_whatever_the_exit_code(tmp_path, monkeypatch, capsy
 def test_json_when_she_is_not_running_is_json(tmp_path, monkeypatch, capsys):
     import json
     key = tmp_path / "link.key"
-    key.write_bytes(b"k" * 32)
+    key.write_text("ab" * 32)
     monkeypatch.setattr(iris_mcp, "URL", f"http://127.0.0.1:{_closed_port()}")
     monkeypatch.setattr(iris_mcp, "KEY_FILE", key)
     monkeypatch.setattr(sys, "argv", ["iris", "health", "--json"])

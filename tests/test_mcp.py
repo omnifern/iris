@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agents"))
 import iris_mcp  # noqa: E402
 
-KEY = b"test-key-0123456789"
+KEY = bytes(range(32))
 DECISIONS: list = []          # what /iris/decisions answers, one poll at a time
 
 
@@ -61,7 +61,7 @@ def iris(tmp_path, monkeypatch):
     srv = HTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     key = tmp_path / "link.key"
-    key.write_bytes(KEY)
+    key.write_text(KEY.hex() + "\n")
     monkeypatch.setattr(iris_mcp, "URL", f"http://127.0.0.1:{srv.server_address[1]}")
     monkeypatch.setattr(iris_mcp, "KEY_FILE", key)
     yield seen
@@ -117,7 +117,7 @@ def test_notice_and_come(iris):
 
 def test_iris_not_running_is_said(tmp_path, monkeypatch):
     key = tmp_path / "link.key"
-    key.write_bytes(KEY)
+    key.write_text(KEY.hex() + "\n")
     monkeypatch.setattr(iris_mcp, "KEY_FILE", key)
     monkeypatch.setattr(iris_mcp, "URL", "http://127.0.0.1:9")    # nothing listens
     text, err = tool("iris_notice", what="x")
@@ -253,3 +253,12 @@ def test_bad_arguments_are_said_and_the_server_stays_up(iris):
 def test_zero_seconds_is_the_shortest_wait_not_the_default(iris):
     tool("iris_listen", seconds=0)
     assert [b["timeout"] for m, p, b in iris if p == "/ears/next"] == [1.0]
+
+
+def test_a_file_that_is_not_a_key_is_said(tmp_path, monkeypatch):
+    key = tmp_path / "link.key"
+    for wrong in ("", "not hex", "ab" * 31):
+        key.write_text(wrong)
+        monkeypatch.setattr(iris_mcp, "KEY_FILE", key)
+        text, err = tool("iris_notice", what="x")
+        assert err and "isn't a link key" in text
