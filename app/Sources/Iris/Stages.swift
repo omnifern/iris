@@ -13,6 +13,15 @@ enum Stages {
     /// "snore" ("deep asleep") while she has been asleep deepSleepAfter or longer.
     static func snoring(asleep: Bool, asleepFor: Double) -> Bool { asleep && asleepFor >= deepSleepAfter }
 
+    /// On a Mac nobody sits at she used 9-11% CPU all day: asleep was only a slower picture. With nobody there this long,
+    /// or every display dark, she rests: asleep, her clock, picture and eyes stopped. Never while something is on: the
+    /// agent or the person through her, a call, sound playing (a film).
+    static let restAfter: Double = 1800
+    static let restHolds: Double = 60          // moved for the agent or the person, she stays up this long
+    static func rests(idle: Double, dark: Bool, busy: Bool, sinceRoused: Double) -> Bool {
+        !busy && sinceRoused >= restHolds && (dark || idle >= restAfter)
+    }
+
     /// How long she dozes on her feet before sleep: about two droops of the drawn clip (8 frames at ~0.35 s).
     static let dozeSeconds: Double = 6
     /// When she would fall asleep: standing, she dozes off on her feet first ("doze", "sleepy, late at

@@ -32,6 +32,7 @@ final class Menu: NSObject {
     /// default. Off: only their hands on the Mac wake her (BodyMind's sleeping
     /// branch). Made a switch because editor work on a Mac nobody was watching kept waking her all night.
     static let wakeForScreenKey = "wakeForScreen"
+    /// (Until she rests, Stages.restAfter: her eyes are shut then.)
     var wakeForScreen: Bool {
         UserDefaults.standard.object(forKey: Menu.wakeForScreenKey) as? Bool ?? true
     }

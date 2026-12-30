@@ -7,6 +7,7 @@ extension Body {
 
     func setListening(_ on: Bool) {
         listening = on
+        rouse()
         if on {
             _ = soul.feel(.heardName)
             // woken by her name she sits up and listens sitting (standing straight out of
@@ -22,6 +23,7 @@ extension Body {
     }
 
     func awaitingAnswer() {
+        rouse()
         awaitingUntil = world.now.addingTimeInterval(8)
         awaitingSince = world.now
         if sleeping { wakeWhy = "the person asked \(Config.agentName) something"; sleeping = false; wideT = 0.4 }
@@ -62,6 +64,7 @@ extension Body {
     }
 
     private func turnToHim() {
+        rouse()
         if sleeping { wakeWhy = "\(Config.agentName) had something to tell them"; sleeping = false; sit.target = 1; wideT = 0.3 }
         lookAtHim()
         lookUntil = .distantPast            // she keeps looking at them while she talks (attend)
@@ -87,6 +90,7 @@ extension Body {
     func say(_ text: String, for seconds: Double, tone: Tone = .calm, voiced: Bool = false, answers: [String] = []) {
         // no words: no bubble, and none recorded as up (the simulator would read a bubble that isn't there)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        rouse()
         bubble?.say(text, for: seconds, tone: tone, voiced: voiced, answers: answers)
         bubbleText = text
         bubbleUntil = world.now.addingTimeInterval(seconds + Double(text.count) * 0.03)
@@ -134,6 +138,7 @@ extension Body {
     }
 
     func shooed() {
+        rouse()
         touch("shoo")
         soul.reward(-1)
         // (UX audit #9): shooed while the person works, she was in the way of their work
@@ -168,6 +173,7 @@ extension Body {
     /// else why not ("held", "one_screen", "unknown_place").
     func come(_ to: String) -> String? {
         guard !held else { return "held" }
+        rouse()
         let w = Body.size.width
         let mid = x + w / 2
         let tx: CGFloat
@@ -257,6 +263,7 @@ extension Body {
     /// Keep her in one state for a while (to check how she looks): standing, or
     /// a pose — "sit", "work" (her laptop), "wave", "sleep", "carry" (as if held by the mouse).
     func hold(_ seconds: Double, talk: Bool, pose: String = "") {
+        rouse()
         targetX = nil
         napUntil = .distantPast                 // Wake (a hold of its own) ends a nap the person asked for
         waveT = 0; held = false                 // a hold starts clean: no wave or carry left from the last one
@@ -328,6 +335,7 @@ extension Body {
             trace?("mind_act", ["what": id, "refused": refused, "quiet": quiet, "asleep": sleeping])
             if refused { return }
         }
+        rouse()
         if own { trace?("act", ["what": id, "why": why]) }
         // Friday's own stretch nudge and reminder sticky note, so hers don't repeat them (bodyClips, dayCard)
         if !own && id == "stretch_guide" { fridayStretchAt = world.now }

@@ -113,6 +113,9 @@ She naps when nothing's happening. A screen that keeps changing (a video, a buil
 you're away; right-click her and untick **Wake for Screen Activity** if you'd rather only your own keyboard and mouse
 woke her. That one is remembered.
 
+After 30 minutes with nobody at the Mac, or with every display off, she rests: she stops drawing and reading the screen,
+which takes her under 1% of a core, and gets up at the next touch.
+
 ## Roadmap
 
 1. **MCP server** for any agent: shipped (`agents/iris_mcp.py`, tests in `tests/`).

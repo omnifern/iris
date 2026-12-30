@@ -21,12 +21,14 @@ extension Body {
     func touched() {
         // a key, scroll or click no hand made (another app posting events) is not them
         guard world.handsIdle < 5 else { return }
+        rouse()
         let now = world.now
         let away = now.timeIntervalSince(lastInput)
         lastInput = now
         screenWokeHer = 0                                    // they're here: their screens matter again
         if performing == "doze" { performUntil = now }      // nodding off, their touch rouses her (no sleep after)
         if away > 120 { bossBack(away: away); activeSince = now }
+        if sleepWhy == Body.nobodyHere { wake("their hands on the Mac") }     // gone too briefly for a welcome (dark screens)
     }
 
     /// The system's own key counter, every frame, as the backstop for the key

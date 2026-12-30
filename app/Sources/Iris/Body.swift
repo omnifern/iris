@@ -180,7 +180,7 @@ final class Body {
         // Dell, their Mac idle 11 h): "no drawables" every few seconds and 8% CPU drawing to a dark screen. Every
         // online display asleep is read from CoreGraphics itself, every 5 s.
         let poll = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkDisplays() }
+            MainActor.assumeIsolated { self?.checkDisplays(); self?.checkRest() }
         }
         RunLoop.main.add(poll, forMode: .common)
     }
@@ -199,11 +199,59 @@ final class Body {
         }
     }
 
+    // MARK: resting (Stages.rests)
+
+    private(set) var resting = false
+    private var rousedAt = Date.distantPast
+    static let nobodyHere = "nobody at the Mac"
+
+    /// Every 5 s: whether she rests. She falls asleep first, so the picture she stops on is her sleep pose.
+    func checkRest() {
+        let now = world.now
+        let busy = listening || held || now < talkUntil || now < awaitingUntil || now < bubbleUntil || now < performUntil
+            || world.callOn || world.soundOn
+        guard Stages.rests(idle: world.handsIdle, dark: screensAsleep || displaysAsleep, busy: busy,
+                           sinceRoused: now.timeIntervalSince(rousedAt)) else {
+            if resting { rouse() }
+            return
+        }
+        guard !resting else { return }
+        guard sleeping else {
+            if vy == 0 && launch == nil {
+                fallAsleep(Body.nobodyHere)
+                nextThought = now.addingTimeInterval(Stages.restHolds)      // a busy screen doesn't wake her first
+            }
+            return
+        }
+        guard now.timeIntervalSince(sleptAt) >= 4 else { return }           // lying down, drawn
+        rest(true)
+    }
+
+    /// The person or their agent needs her: she moves again, in this same event.
+    func rouse() {
+        rousedAt = world.now
+        if resting { rest(false) }
+    }
+
+    private func rest(_ on: Bool) {
+        resting = on
+        if timer != nil { tick(every: on ? 1 : sleeping ? 1.0 / 30 : 1.0 / 60) }
+        eyes?.rest(on)
+        updateDrawing()
+        log("body: \(on ? "resting: nobody here" : "up again")")
+    }
+
     /// Her body's clock: 60 Hz awake, 30 asleep (her breathing needs no more, and 1/30 s stays under
-    /// frame()'s 0.05 s step, so no time is lost).
+    /// frame()'s 0.05 s step, so no time is lost). Resting, only a look once a second whether their hands are back, for
+    /// an input the event monitor didn't deliver.
     private func tick(every interval: TimeInterval) {
         timer?.invalidate()
-        timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.frame() } }
+        timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.resting { self.touched() } else { self.frame() }
+            }
+        }
         RunLoop.main.add(timer!, forMode: .common)
     }
 
@@ -214,10 +262,10 @@ final class Body {
     /// into a window that can't be drawn said "no drawables available" every few seconds while they were away.
     func updateDrawing() {
         guard let view, let window else { return }
-        let seen = !screensAsleep && !displaysAsleep && window.occlusionState.contains(.visible) && alpha > 0
+        let seen = !resting && !screensAsleep && !displaysAsleep && window.occlusionState.contains(.visible) && alpha > 0
         if view.isPaused == seen {
             view.isPaused = !seen
-            log("body: drawing \(seen ? "again" : "paused: her window can't be seen")")
+            log("body: drawing \(seen ? "again" : resting ? "paused: resting" : "paused: her window can't be seen")")
         }
     }
 

@@ -57,6 +57,7 @@ extension Body {
     }
 
     func dragged(_ p: CGPoint) {
+        rouse()
         if !held {
             notice("the person picked you up and moved you")
             touch("drag")

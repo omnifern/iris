@@ -104,9 +104,27 @@ final class Eyes: @unchecked Sendable {
         // she never asks on her own: the person allowed it once, and a request at
         // every launch was the dialog the person kept clicking. If it is really gone,
         // /health says screen_recording_not_allowed and Friday tells them.
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+        rest(false)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: nil) { [weak self] _ in self?.close() }
+    }
+
+    private var resting = false                          // q
+
+    /// Her body rests or is up again (Body.rest, main thread): no glances and no streams while nobody is there, and
+    /// the words she read are forgotten: old ones are never given as what's there now. The glances go with them, so
+    /// each screen is read again once they're back, changed or not.
+    func rest(_ on: Bool) {
+        q.sync {
+            resting = on
+            guard on else { return }
+            thumbs = [:]; pendingRead = [:]
+            for id in displays.keys { displays[id]?.text = ""; displays[id]?.readAt = nil }
+        }
+        timer?.invalidate(); timer = nil
+        if on { return close() }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+        look()
     }
 
     private func look() {
@@ -121,13 +139,13 @@ final class Eyes: @unchecked Sendable {
     /// Once a second, off the main thread: the window list, and each display's latest glance
     /// judged by see() (no new frame from its stream is an unchanged screen); a read when due.
     private func tick() async {
-        let (open, tried) = q.sync { (!streams.isEmpty || opening, openTried) }
+        let (open, tried) = q.sync { (!streams.isEmpty || opening || resting, openTried) }
         if !open && Date().timeIntervalSince(tried) >= 5 { await openStreams() }
         let (looks, targets, mine) = q.sync { (glances, shown, me) }
         // the window list every 3 s, not every tick (a top own cost in a sample with them at the Mac)
         if Date().timeIntervalSince(windowsAt) >= Eyes.windowsEveryS || q.sync(execute: { windows.isEmpty }) {
             windowsAt = Date()
-            let wins = Eyes.windowList(on: Array(targets.values))
+            let wins = Eyes.windowList(on: targets.values.map { ($0.displayID, $0.frame) })
             q.sync { windows = wins }
         }
         for (id, thumb) in looks {
@@ -174,6 +192,7 @@ final class Eyes: @unchecked Sendable {
                 try await s.startCapture()
             }
             q.sync { lastError = nil }
+            if q.sync(execute: { resting }) { close() }       // she lay down while they opened
         } catch {
             close()                                       // none half-open; tried again in 5 s
             q.sync { lastError = "capture_failed: \(error.localizedDescription)"; openTried = Date() }
@@ -215,11 +234,10 @@ final class Eyes: @unchecked Sendable {
     }
 
     /// The window server's list of their windows on screen (Iris left out), placed on `displays`.
-    static func windowList(on displays: [SCDisplay]) -> [Win] {
+    static func windowList(on displays: [(id: UInt32, frame: CGRect)]) -> [Win] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
-        return windows(from: list, mine: ProcessInfo.processInfo.processIdentifier,
-                       displays: displays.map { ($0.displayID, $0.frame) })
+        return windows(from: list, mine: ProcessInfo.processInfo.processIdentifier, displays: displays)
     }
 
     /// Their windows from the window server's list: on the normal layer, not hers, named, wider than 40 pt, each with
@@ -266,6 +284,7 @@ final class Eyes: @unchecked Sendable {
     private func see(_ id: UInt32, frame: CGRect, _ thumb: [UInt8]) -> Bool {
         let now = Date()
         return q.sync {
+            if resting { return false }              // a glance taken as she lay down
             var d = displays[id] ?? Display(id: id, frame: [], text: "", changedAt: nil, readAt: nil, seenAt: nil)
             d.frame = [frame.minX, frame.minY, frame.width, frame.height]
             d.seenAt = glanceAt[id]                  // when her stream last reported this screen
@@ -332,6 +351,7 @@ final class Eyes: @unchecked Sendable {
             let ms = Int(now.timeIntervalSince(started) * 1000)
             var previous = ""
             self.q.sync {
+                if self.resting { previous = text; self.reading.remove(id); return }    // read as she lay down: dropped
                 previous = self.displays[id]?.text ?? ""
                 self.displays[id]?.text = text
                 self.displays[id]?.readAt = now
@@ -450,12 +470,20 @@ final class Eyes: @unchecked Sendable {
                 return
             }
             if let np = Eyes.nowPlaying(soundOn: AudioUse.soundPlaying) { out["now_playing"] = np }
+            // no words until every screen she sees has been read: one read after the other, the second's old words
+            // came to Core as new (its reflexes answer lines that weren't in the last look)
+            let read = glances.keys.allSatisfy { displays[$0]?.readAt != nil }
             out["displays"] = displays.values.sorted { $0.id < $1.id }.map { d -> [String: Any] in
-                var m: [String: Any] = ["id": d.id, "frame": d.frame, "text": d.text]
+                var m: [String: Any] = ["id": d.id, "frame": d.frame, "text": read ? d.text : ""]
                 if let t = d.changedAt { m["changed_at"] = t.timeIntervalSince1970 }
                 if let t = d.readAt { m["read_at"] = t.timeIntervalSince1970 }
                 if let t = d.seenAt { m["seen_at"] = t.timeIntervalSince1970 }
                 return m
+            }
+            if resting {                               // no tick keeps the list: read as it is asked for
+                windows = Eyes.windowList(on: displays.values.map {
+                    ($0.id, CGRect(x: $0.frame[0], y: $0.frame[1], width: $0.frame[2], height: $0.frame[3]))
+                })
             }
             out["windows"] = windows.map { ["app": $0.app, "title": $0.title, "display": $0.display ?? 0, "frame": $0.frame] }
             // the display their focused window is on — where their typing goes, so where its
