@@ -10,7 +10,7 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest -q tests
   app:
-    runs-on: macos-15
+    runs-on: macos-15-intel      # the Apple-silicon runners often have no capacity; the build is the same
     steps:
       - uses: actions/checkout@v4
       - run: cd app && swift build -c release
