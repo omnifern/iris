@@ -450,7 +450,8 @@ if CommandLine.arguments.count >= 3 && CommandLine.arguments[1] == "--simulate" 
 
 /// `Iris --approval-check PORT DIR`: her approval routes (ApprovalCard.routes), signed with DIR/link.key, on a
 /// scratch port, with a card that is never shown; "approve" / "reject" on stdin press its buttons as their click would
-/// (stdout says "pressed" or "not pressed" for each).
+/// ("approve ID": those of the card for ID), and "waited" ends the wait for the agent (stdout says "pressed" or
+/// "not pressed" for each).
 /// Core's side (core/iris_approvals) is proved against her real routes without her window, their screen or her port.
 /// Nothing else of her starts.
 if CommandLine.arguments.count >= 4 && CommandLine.arguments[1] == "--approval-check" {
@@ -475,7 +476,10 @@ if CommandLine.arguments.count >= 4 && CommandLine.arguments[1] == "--approval-c
             if word == "quit" { exit(0) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    let taken = ApprovalCard.shared.press(word)
+                    let w = word.split(separator: " ").map(String.init)
+                    if word == "waited" { ApprovalCard.shared.waitedOut() }
+                    let taken = w.first == "approve" || w.first == "reject"
+                        ? ApprovalCard.shared.press(w[0], on: w.count > 1 ? w[1] : nil) : word == "waited"
                     print(taken ? "pressed \(word)" : "not pressed \(word)"); fflush(stdout)
                 }
             }

@@ -59,3 +59,18 @@ def test_the_app_accepts_a_signed_call_and_a_click_comes_back(her):
     assert decisions() == []
     assert her("approve")
     assert decisions() == [{"id": "one", "choice": "approve"}]
+
+
+def test_the_last_choice_on_a_card_stands(her):
+    ask("one")
+    assert her("approve") and her("waited") and her("reject")
+    assert decisions() == [{"id": "one", "choice": "reject"}]
+
+
+def test_a_click_on_a_replaced_card_does_not_answer_the_new_one(her):
+    ask("one")
+    ask("two")
+    assert not her("approve one")
+    assert decisions() == []
+    assert her("approve two")
+    assert decisions() == [{"id": "two", "choice": "approve"}]

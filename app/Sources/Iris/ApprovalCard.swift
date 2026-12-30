@@ -94,9 +94,10 @@ final class ApprovalCard: NSObject {
         head.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .body).pointSize, weight: .semibold)
         head.textColor = .secondaryLabelColor
         head.preferredMaxLayoutWidth = width - 28
-        let deny = NSButton(title: "Deny", target: self, action: #selector(denied))
-        let allow = NSButton(title: "Allow", target: self, action: #selector(allowed))
+        let deny = NSButton(title: "Deny", target: self, action: #selector(denied(_:)))
+        let allow = NSButton(title: "Allow", target: self, action: #selector(allowed(_:)))
         buttons = [deny, allow]
+        for b in buttons { b.identifier = NSUserInterfaceItemIdentifier(id) }     // the approval its click answers
         // Allow is never a key the person might press while typing elsewhere: the card doesn't take focus when it shows,
         // and Allow has no key at all. Once the person clicks into the card, Tab moves between the buttons, Space presses
         // the focused one, and Esc denies (nothing runs).
@@ -173,22 +174,25 @@ final class ApprovalCard: NSObject {
         showingText = ""
     }
 
-    @objc private func allowed() { decide("approve") }
-    @objc private func denied() { decide("reject") }
+    @objc private func allowed(_ b: NSButton) { decide("approve", on: b.identifier?.rawValue ?? "") }
+    @objc private func denied(_ b: NSButton) { decide("reject", on: b.identifier?.rawValue ?? "") }
 
-    /// `Iris --approval-check` presses a button as their click would ("approve" or "reject"); nothing else calls it.
-    /// True when it was taken as a click (a card up, its buttons on), as decide takes theirs.
-    func press(_ choice: String) -> Bool {
-        let before = decisions.count
-        decide(choice)
-        return decisions.count > before
-    }
+    /// `Iris --approval-check` presses a button as their click would ("approve" or "reject"), on the card up or
+    /// on the one for `on`; nothing else calls it. True when it was taken as a click, as decide takes theirs.
+    func press(_ choice: String, on id: String? = nil) -> Bool { decide(choice, on: id ?? showing) }
+    /// The check's wait for an answer over, as waitTimer ends it: the buttons are back.
+    func waitedOut() { waitTimer?.fire() }
 
-    private func decide(_ choice: String) {
-        guard !showing.isEmpty, buttons.allSatisfy({ $0.isEnabled }) else { return }
+    /// `id` is the approval on the card the person clicked, so a click never answers another one put up while the
+    /// button was held down.
+    @discardableResult
+    private func decide(_ choice: String, on id: String) -> Bool {
+        guard !showing.isEmpty, id == showing, buttons.allSatisfy({ $0.isEnabled }) else { return false }
+        // The last word stands: Allow, no answer in WAIT_S, then Deny used to leave both, and the first was acted on
+        decisions.removeAll { $0.id == showing }
         decisions.append(Decision(id: showing, choice: choice, at: Date()))
         log("approval card: \(choice) \(showing.prefix(8))")
-        let what = showingText, id = showing
+        let what = showingText
         // the card stays, its buttons waiting, until Core decides (it closed here, before anything was decided,
         // so a decision that failed left no card to answer again)
         for b in buttons { b.isEnabled = false }
@@ -201,6 +205,7 @@ final class ApprovalCard: NSObject {
             }
         }
         onDecided?(choice, what)
+        return true
     }
 
     /// Beside her head, kept on the screen she's on.
