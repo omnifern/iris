@@ -5,8 +5,9 @@ For agents that don't speak MCP, or that want more than the MCP tools give. Iris
 
 ## Signing
 
-The key is the contents of `~/Library/Application Support/Iris/link.key`. Iris writes it, mode 0600, the first
-time she runs. Send these headers on every request:
+The key is 32 bytes, written as 64 hex characters in `~/Library/Application Support/Iris/link.key`. Decode them
+first (`bytes.fromhex(text.strip())` in Python); signing with the text itself gets a 401 `bad_signature`. Iris writes
+the file, mode 0600, the first time she runs. Send these headers on every request:
 
 | Header | Value |
 |---|---|
@@ -86,7 +87,7 @@ command wasn't understood. So `make test || python3 agents/iris_cli.py notice "t
 | Request | Body | What it does |
 |---|---|---|
 | `POST /iris/ask` | `{"id": str, "text": str, "title": str, "until": unix seconds}` | Shows a card beside her with `text`, Allow and Deny, until `until` (10 minutes by default, an hour at most). One card at a time; a new ask replaces the old one |
-| `GET /iris/decisions` | none | Clicks not yet confirmed: `{"decisions": [{"id", "choice": "approve" \| "reject"}], "showing": id}`. A click stays until you confirm it (or for 10 minutes), so a slow read can't lose it and another agent's read can't take yours |
+| `GET /iris/decisions` | none | Clicks not yet confirmed: `{"decisions": [{"id", "choice": "approve" \| "reject"}], "showing": id}`. A click stays until you confirm it (or for 10 minutes), so a slow read can't lose it and another agent's read can't take yours. One click per ask: if the buttons came back and the person chose again, only the last choice is listed |
 | `POST /iris/decisions_ack` | `{"ids": [str]}` | Confirms the clicks you acted on; only those leave the list. Confirming the card's own click closes it: after a click the card stays, its buttons waiting, until you confirm (or 20 s pass, when the buttons come back) |
 | `POST /iris/ask_done` | `{"id": str}` | Closes the card when the ask was answered somewhere else or ran out |
 
